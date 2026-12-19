@@ -2,109 +2,261 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Unit Test Engine Faraidh - MIRAIDH</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unit Test MIRAIDH</title>
+
   <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 24px; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-    h2 { color: #38bdf8; margin-top: 0; }
-    pre { background: #020617; padding: 12px; border-radius: 6px; overflow-x: auto; color: #a7f3d0; }
-    .badge-ok { background: #059669; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
-    .badge-warn { background: #d97706; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
-    .badge-err { background: #dc2626; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 24px;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    h2 { color: #38bdf8; }
+
+    pre {
+      background: #020617;
+      padding: 16px;
+      border-radius: 6px;
+      overflow-x: auto;
+      color: #a7f3d0;
+    }
+
+    .pass { color: #34d399; }
+    .fail { color: #f87171; }
   </style>
 </head>
+
 <body>
-  <h1>Hasil Unit Test Mesin Perhitungan MIRAIDH (SKPL Bab 3.7)</h1>
+
+  <h1>Unit Test Engine Faraidh - MIRAIDH</h1>
+
+  <p id="status">Memuat engine...</p>
+
   <div id="output"></div>
 
-  <!-- Mengarah langsung ke faraidhEngine.js di folder yang sama -->
-  <script src="faraidhEngine.js"></script>
-  <script>
-    const skenarioUji = [
-      {
-        kode: "TC-CAL-03: Suami + Anak Laki-laki + Anak Perempuan (Harta Bersih 120 Juta)",
-        data: {
-          harta: [{ id_harta: 1, nama_harta: "Tabungan", nominal: 130000000 }],
-          kewajiban: [{ id_kewajiban: 1, jenis_kewajiban: "Hutang", nominal: 10000000 }],
-          ahli_waris: [
-            { jenis_relasi: "suami", jumlah: 1 },
-            { jenis_relasi: "anak_laki", jumlah: 1 },
-            { jenis_relasi: "anak_perempuan", jumlah: 1 }
-          ]
-        }
-      },
-      {
-        kode: "TC-CAL-05: Ayah + Ibu + 1 Anak Laki-laki (Harta Bersih 60 Juta)",
-        data: {
-          harta: [{ id_harta: 1, nama_harta: "Deposito", nominal: 60000000 }],
-          kewajiban: [],
-          ahli_waris: [
-            { jenis_relasi: "ayah", jumlah: 1 },
-            { jenis_relasi: "ibu", jumlah: 1 },
-            { jenis_relasi: "anak_laki", jumlah: 1 }
-          ]
-        }
-      },
-      {
-        kode: "Kasus Umariyatain: Suami + Ayah + Ibu (Tanpa Anak - Harta 60 Juta)",
-        data: {
-          harta: [{ id_harta: 1, nama_harta: "Rumah", nominal: 60000000 }],
-          kewajiban: [],
-          ahli_waris: [
-            { jenis_relasi: "suami", jumlah: 1 },
-            { jenis_relasi: "ayah", jumlah: 1 },
-            { jenis_relasi: "ibu", jumlah: 1 }
-          ]
-        }
-      },
-      {
-        kode: "TC-CAL-04 & TC-VAL-05: Istri + 1 Anak Perempuan Saja (Kasus Radd -> Luar Cakupan MVP)",
-        data: {
-          harta: [{ id_harta: 1, nama_harta: "Tabungan", nominal: 80000000 }],
-          kewajiban: [],
-          ahli_waris: [
-            { jenis_relasi: "istri", jumlah: 1 },
-            { jenis_relasi: "anak_perempuan", jumlah: 1 }
-          ]
-        }
-      },
-      {
-        kode: "Kasus 'Aul: Suami + Ayah + Ibu + 2 Anak Perempuan (Luar Cakupan MVP)",
-        data: {
-          harta: [{ id_harta: 1, nama_harta: "Tanah", nominal: 150000000 }],
-          kewajiban: [],
-          ahli_waris: [
-            { jenis_relasi: "suami", jumlah: 1 },
-            { jenis_relasi: "ayah", jumlah: 1 },
-            { jenis_relasi: "ibu", jumlah: 1 },
-            { jenis_relasi: "anak_perempuan", jumlah: 2 }
-          ]
-        }
-      },
-      {
-        kode: "TC-CAL-06: Validasi Error (Suami + Istri Diinput Bersamaan)",
-        data: {
-          harta: [{ id_harta: 1, nama_harta: "Emas", nominal: 50000000 }],
-          kewajiban: [],
-          ahli_waris: [
-            { jenis_relasi: "suami", jumlah: 1 },
-            { jenis_relasi: "istri", jumlah: 1 }
-          ]
-        }
-      }
-    ];
+  <script src="./faraidhEngine.js"></script>
 
-    const container = document.getElementById("output");
-    skenarioUji.forEach(item => {
-      const hasil = hitungWarisan(item.data);
-      const badgeClass = hasil.status === "SUCCESS" ? "badge-ok" : (hasil.status === "OUT_OF_SCOPE" ? "badge-warn" : "badge-err");
-      container.innerHTML += `
-        <div class="card">
-          <h2>${item.kode} <span class="${badgeClass}">${hasil.status}</span></h2>
-          <pre>${JSON.stringify(hasil, null, 2)}</pre>
-        </div>
-      `;
-    });
+  <script>
+    const output = document.getElementById("output");
+    const status = document.getElementById("status");
+
+    if (typeof hitungWarisan !== "function") {
+      status.textContent =
+        "ERROR: faraidhEngine.js tidak ditemukan atau gagal dimuat.";
+      status.className = "fail";
+    } else {
+      status.textContent = "Engine berhasil dimuat.";
+      status.className = "pass";
+
+      function buatData(nominal, relasi) {
+        return {
+          harta: [{ nama_harta: "Harta Uji", nominal }],
+          kewajiban: [],
+          ahli_waris: Object.entries(relasi).map(
+            ([jenis_relasi, jumlah]) => ({
+              jenis_relasi,
+              jumlah
+            })
+          )
+        };
+      }
+
+      const skenario = [
+        {
+          nama: "TC-01: Suami dan Anak",
+          data: buatData(120000000, {
+            suami: 1,
+            anak_laki: 1,
+            anak_perempuan: 1
+          }),
+          expected: "SUCCESS",
+          nominal: {
+            "Suami": 30000000,
+            "Anak Laki-laki": 60000000,
+            "Anak Perempuan": 30000000
+          }
+        },
+        {
+          nama: "TC-02: Umariyatain",
+          data: buatData(60000000, {
+            suami: 1,
+            ibu: 1,
+            ayah: 1
+          }),
+          expected: "SUCCESS",
+          nominal: {
+            "Suami": 30000000,
+            "Ibu": 10000000,
+            "Ayah": 20000000
+          }
+        },
+        {
+          nama: "TC-03: Radd",
+          data: buatData(80000000, {
+            istri: 1,
+            anak_perempuan: 1
+          }),
+          expected: "SUCCESS",
+          nominal: {
+            "Istri": 10000000,
+            "Anak Perempuan": 70000000
+          }
+        },
+        {
+          nama: "TC-04: Aul",
+          data: buatData(150000000, {
+            suami: 1,
+            ayah: 1,
+            ibu: 1,
+            anak_perempuan: 2
+          }),
+          expected: "SUCCESS",
+          nominal: {
+            "Suami": 30000000,
+            "Ayah": 20000000,
+            "Ibu": 20000000,
+            "Anak Perempuan": 80000000
+          }
+        },
+        {
+          nama: "TC-05: Validasi Error",
+          data: buatData(50000000, {
+            suami: 1,
+            istri: 1
+          }),
+          expected: "VALIDATION_ERROR"
+        }
+      ];
+skenario.push(
+  {
+    nama: "TC-06: Aturan Hijab",
+    data: buatData(240000000, {
+      istri: 1,
+      ayah: 1,
+      kakek: 1,
+      anak_laki: 1,
+      saudara_kandung_laki: 1
+    }),
+    expected: "SUCCESS",
+    nominal: {
+      "Istri": 30000000,
+      "Ayah": 40000000,
+      "Anak Laki-laki": 170000000,
+      "Kakek": 0,
+      "Saudara Kandung Laki-laki": 0
+    }
+  },
+  {
+    nama: "TC-07: Pengurangan Bagian Ibu",
+    data: buatData(120000000, {
+      istri: 1,
+      ayah: 1,
+      ibu: 1,
+      saudara_kandung_laki: 2
+    }),
+    expected: "SUCCESS",
+    nominal: {
+      "Istri": 30000000,
+      "Ayah": 70000000,
+      "Ibu": 20000000,
+      "Saudara Kandung Laki-laki": 0
+    }
+  },
+  {
+    nama: "TC-08: Ashabah Saudara Seayah Perempuan",
+    data: buatData(120000000, {
+      anak_perempuan: 1,
+      saudara_seayah_perempuan: 1
+    }),
+    expected: "SUCCESS",
+    nominal: {
+      "Anak Perempuan": 60000000,
+      "Saudara Seayah Perempuan": 60000000
+    }
+  },
+  {
+    nama: "TC-09: Nominal Harta Negatif",
+    data: buatData(-50000000, {
+      anak_laki: 1
+    }),
+    expected: "VALIDATION_ERROR"
+  },
+  {
+    nama: "TC-10: Jumlah Ahli Waris Tidak Valid",
+    data: buatData(50000000, {
+      anak_laki: 1.5
+    }),
+    expected: "VALIDATION_ERROR"
+  },
+  {
+    nama: "TC-11: Kasus di Luar Cakupan",
+    data: buatData(120000000, {
+      kakek: 1,
+      saudara_kandung_laki: 1
+    }),
+    expected: "UNSUPPORTED_CASE"
+  }
+);
+      let pass = 0;
+
+      skenario.forEach(item => {
+        let hasil;
+        let lulus = false;
+
+        try {
+          hasil = hitungWarisan(item.data);
+
+          lulus = hasil.status === item.expected;
+
+          if (item.nominal) {
+            lulus = lulus &&
+              Object.entries(item.nominal).every(
+                ([jenis, nominal]) =>
+                  hasil.hasil_pembagian.some(
+                    p => p.jenis_ahli_waris === jenis &&
+                         p.nominal_total === nominal
+                  )
+              );
+          }
+        } catch (error) {
+          hasil = { error: error.message };
+        }
+
+        if (lulus) pass++;
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const judul = document.createElement("h2");
+        judul.textContent =
+          item.nama + " - " + (lulus ? "PASS" : "FAIL");
+
+        judul.className = lulus ? "pass" : "fail";
+
+        const detail = document.createElement("pre");
+        detail.textContent = JSON.stringify(hasil, null, 2);
+
+        card.appendChild(judul);
+        card.appendChild(detail);
+
+        output.appendChild(card);
+      });
+
+      status.textContent =
+        `Total Test: ${skenario.length} | ` +
+        `PASS: ${pass} | FAIL: ${skenario.length - pass}`;
+    }
   </script>
+
 </body>
 </html>
