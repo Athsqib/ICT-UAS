@@ -1,13 +1,16 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Unit Test MIRAIDH</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MIRAIDH - Unit Test Engine V2</title>
 
   <style>
+    * { box-sizing: border-box; }
+
     body {
-      font-family: Arial, sans-serif;
+      font-family: system-ui, sans-serif;
       background: #0f172a;
       color: #e2e8f0;
       padding: 24px;
@@ -21,7 +24,12 @@
       margin-bottom: 16px;
     }
 
-    h2 { color: #38bdf8; }
+    h1 { color: #38bdf8; }
+
+    h2 {
+      font-size: 20px;
+      margin-top: 0;
+    }
 
     pre {
       background: #020617;
@@ -29,232 +37,525 @@
       border-radius: 6px;
       overflow-x: auto;
       color: #a7f3d0;
+      white-space: pre-wrap;
+      word-break: break-word;
     }
 
     .pass { color: #34d399; }
     .fail { color: #f87171; }
+
+    #summary {
+      padding: 16px;
+      background: #1e293b;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    summary { cursor: pointer; }
   </style>
 </head>
 
 <body>
 
-  <h1>Unit Test Engine Faraidh - MIRAIDH</h1>
+  <h1>Unit Test Engine Faraidh - MIRAIDH V2</h1>
+  <p>Pengujian backend sesuai kebutuhan UI/UX MIRAIDH.</p>
 
-  <p id="status">Memuat engine...</p>
-
+  <div id="summary">Memuat pengujian...</div>
   <div id="output"></div>
 
+  <!-- Engine backend -->
   <script src="./faraidhEngine.js"></script>
 
   <script>
-    const output = document.getElementById("output");
-    const status = document.getElementById("status");
+    "use strict";
 
-    if (typeof hitungWarisan !== "function") {
-      status.textContent =
-        "ERROR: faraidhEngine.js tidak ditemukan atau gagal dimuat.";
-      status.className = "fail";
-    } else {
-      status.textContent = "Engine berhasil dimuat.";
-      status.className = "pass";
+    function buatData(nominal, aw, kewajiban = [], extra = {}) {
+      return {
+        harta: [
+          {
+            nama_harta: "Harta Uji",
+            nominal: nominal
+          }
+        ],
+        kewajiban: kewajiban,
+        ahli_waris: Object.entries(aw).map(
+          ([jenis_relasi, jumlah]) => ({
+            jenis_relasi,
+            jumlah
+          })
+        ),
+        ...extra
+      };
+    }
 
-      function buatData(nominal, relasi) {
-        return {
-          harta: [{ nama_harta: "Harta Uji", nominal }],
-          kewajiban: [],
-          ahli_waris: Object.entries(relasi).map(
-            ([jenis_relasi, jumlah]) => ({
-              jenis_relasi,
-              jumlah
-            })
-          )
-        };
+    const skenarioUji = [
+
+      // TC-01: Suami dan anak
+      {
+        nama: "TC-01: Suami dan Anak",
+        data: buatData(120000000, {
+          suami: 1,
+          anak_laki: 1,
+          anak_perempuan: 1
+        }),
+        expected: "SUCCESS",
+        nominal: {
+          suami: 30000000,
+          anak_laki: 60000000,
+          anak_perempuan: 30000000
+        }
+      },
+
+      // TC-02: Umariyatain
+      {
+        nama: "TC-02: Umariyatain",
+        data: buatData(60000000, {
+          suami: 1,
+          ibu: 1,
+          ayah: 1
+        }),
+        expected: "SUCCESS",
+        kasus: "UMARIYATAIN",
+        nominal: {
+          suami: 30000000,
+          ibu: 10000000,
+          ayah: 20000000
+        }
+      },
+
+      // TC-03: Radd
+      {
+        nama: "TC-03: Radd",
+        data: buatData(80000000, {
+          istri: 1,
+          anak_perempuan: 1
+        }),
+        expected: "SUCCESS",
+        kasus: "RADD",
+        nominal: {
+          istri: 10000000,
+          anak_perempuan: 70000000
+        }
+      },
+
+      // TC-04: Aul
+      {
+        nama: "TC-04: Aul",
+        data: buatData(150000000, {
+          suami: 1,
+          ayah: 1,
+          ibu: 1,
+          anak_perempuan: 2
+        }),
+        expected: "SUCCESS",
+        kasus: "AUL",
+        nominal: {
+          suami: 30000000,
+          ayah: 20000000,
+          ibu: 20000000,
+          anak_perempuan: 80000000
+        }
+      },
+
+      // TC-05: Validasi pasangan
+      {
+        nama: "TC-05: Suami dan Istri Bersamaan",
+        data: buatData(50000000, {
+          suami: 1,
+          istri: 1
+        }),
+        expected: "VALIDATION_ERROR"
+      },
+
+      // TC-06: Hijab
+      {
+        nama: "TC-06: Aturan Hijab",
+        data: buatData(240000000, {
+          istri: 1,
+          ayah: 1,
+          kakek: 1,
+          anak_laki: 1,
+          saudara_kandung_laki: 1
+        }),
+        expected: "SUCCESS",
+        nominal: {
+          istri: 30000000,
+          ayah: 40000000,
+          kakek: 0,
+          anak_laki: 170000000,
+          saudara_kandung_laki: 0
+        }
+      },
+
+      // TC-07: Pengurangan bagian ibu
+      {
+        nama: "TC-07: Pengurangan Bagian Ibu",
+        data: buatData(120000000, {
+          istri: 1,
+          ayah: 1,
+          ibu: 1,
+          saudara_kandung_laki: 2
+        }),
+        expected: "SUCCESS",
+        nominal: {
+          istri: 30000000,
+          ayah: 70000000,
+          ibu: 20000000,
+          saudara_kandung_laki: 0
+        }
+      },
+
+      // TC-08: Ashabah saudara seayah perempuan
+      {
+        nama: "TC-08: Ashabah Saudara Seayah Perempuan",
+        data: buatData(120000000, {
+          anak_perempuan: 1,
+          saudara_seayah_perempuan: 1
+        }),
+        expected: "SUCCESS",
+        nominal: {
+          anak_perempuan: 60000000,
+          saudara_seayah_perempuan: 60000000
+        }
+      },
+
+      // TC-09: Nominal negatif
+      {
+        nama: "TC-09: Nominal Harta Negatif",
+        data: buatData(-50000000, {
+          anak_laki: 1
+        }),
+        expected: "VALIDATION_ERROR"
+      },
+
+      // TC-10: Jumlah ahli waris tidak valid
+      {
+        nama: "TC-10: Jumlah Ahli Waris Pecahan",
+        data: buatData(50000000, {
+          anak_laki: 1.5
+        }),
+        expected: "VALIDATION_ERROR"
+      },
+
+      // TC-11: Kasus di luar cakupan
+      {
+        nama: "TC-11: Kakek Bersama Saudara",
+        data: buatData(120000000, {
+          kakek: 1,
+          saudara_kandung_laki: 1
+        }),
+        expected: "UNSUPPORTED_CASE"
+      },
+
+      // TC-12: Pengujian berdasarkan desain UI/UX
+      {
+        nama: "TC-12: Simulasi Lengkap Desain UI/UX",
+        data: {
+          pewaris: {
+            jenis_kelamin: "laki-laki"
+          },
+
+          harta: [
+            {
+              nama_harta: "Properti dan Tanah",
+              nominal: 1300000000
+            },
+            {
+              nama_harta: "Tabungan dan Uang Tunai",
+              nominal: 310000000
+            },
+            {
+              nama_harta: "Aset Lainnya",
+              nominal: 150000000
+            }
+          ],
+
+          kewajiban: [
+            {
+              jenis_kewajiban: "biaya jenazah",
+              nominal: 20000000
+            },
+            {
+              jenis_kewajiban: "utang",
+              nominal: 100000000
+            },
+            {
+              jenis_kewajiban: "wasiat",
+              nominal: 200000000
+            }
+          ],
+
+          ahli_waris: [
+            { jenis_relasi: "istri", jumlah: 1 },
+            { jenis_relasi: "ibu", jumlah: 1 },
+            { jenis_relasi: "anak_laki", jumlah: 2 },
+            { jenis_relasi: "anak_perempuan", jumlah: 1 }
+          ]
+        },
+
+        expected: "SUCCESS",
+        harta_bersih: 1440000000,
+
+        nominal: {
+          istri: 180000000,
+          ibu: 240000000,
+          anak_laki: 816000000,
+          anak_perempuan: 204000000
+        },
+
+        pecahan: {
+          anak_laki: "17/60",
+          anak_perempuan: "17/120"
+        }
+      },
+
+      // TC-13: Keponakan dan paman
+      {
+        nama: "TC-13: Keponakan Menghalangi Paman",
+        data: buatData(120000000, {
+          anak_saudara_kandung_laki: 1,
+          paman_kandung: 1
+        }),
+        expected: "SUCCESS",
+        nominal: {
+          anak_saudara_kandung_laki: 120000000,
+          paman_kandung: 0
+        }
+      },
+
+      // TC-14: Saudara seibu
+      {
+        nama: "TC-14: Saudara Seibu Laki-laki dan Perempuan",
+        data: buatData(120000000, {
+          saudara_seibu_laki: 1,
+          saudara_seibu_perempuan: 1,
+          paman_kandung: 1
+        }),
+        expected: "SUCCESS",
+        nominal: {
+          saudara_seibu_laki: 20000000,
+          saudara_seibu_perempuan: 20000000,
+          paman_kandung: 80000000
+        }
+      },
+
+      // TC-15: Mu'tiq di luar cakupan
+      {
+        nama: "TC-15: Mu'tiq - Di Luar Cakupan",
+        data: buatData(120000000, {
+          mutiq: 1
+        }),
+        expected: "UNSUPPORTED_CASE"
+      },
+
+      // TC-16: Validasi jenis kelamin pewaris
+      {
+        nama: "TC-16: Jenis Kelamin Pewaris Tidak Sesuai",
+        data: buatData(
+          120000000,
+          { suami: 1 },
+          [],
+          {
+            pewaris: {
+              jenis_kelamin: "laki-laki"
+            }
+          }
+        ),
+        expected: "VALIDATION_ERROR"
+      },
+
+      // TC-17: Saudara kandung perempuan dan paman
+      {
+        nama: "TC-17: Ashabah Saudara Kandung Perempuan",
+        data: buatData(120000000, {
+          anak_perempuan: 1,
+          saudara_kandung_perempuan: 1,
+          paman_kandung: 1
+        }),
+        expected: "SUCCESS",
+        nominal: {
+          anak_perempuan: 60000000,
+          saudara_kandung_perempuan: 60000000,
+          paman_kandung: 0
+        }
       }
 
-      const skenario = [
-        {
-          nama: "TC-01: Suami dan Anak",
-          data: buatData(120000000, {
-            suami: 1,
-            anak_laki: 1,
-            anak_perempuan: 1
-          }),
-          expected: "SUCCESS",
-          nominal: {
-            "Suami": 30000000,
-            "Anak Laki-laki": 60000000,
-            "Anak Perempuan": 30000000
-          }
-        },
-        {
-          nama: "TC-02: Umariyatain",
-          data: buatData(60000000, {
-            suami: 1,
-            ibu: 1,
-            ayah: 1
-          }),
-          expected: "SUCCESS",
-          nominal: {
-            "Suami": 30000000,
-            "Ibu": 10000000,
-            "Ayah": 20000000
-          }
-        },
-        {
-          nama: "TC-03: Radd",
-          data: buatData(80000000, {
-            istri: 1,
-            anak_perempuan: 1
-          }),
-          expected: "SUCCESS",
-          nominal: {
-            "Istri": 10000000,
-            "Anak Perempuan": 70000000
-          }
-        },
-        {
-          nama: "TC-04: Aul",
-          data: buatData(150000000, {
-            suami: 1,
-            ayah: 1,
-            ibu: 1,
-            anak_perempuan: 2
-          }),
-          expected: "SUCCESS",
-          nominal: {
-            "Suami": 30000000,
-            "Ayah": 20000000,
-            "Ibu": 20000000,
-            "Anak Perempuan": 80000000
-          }
-        },
-        {
-          nama: "TC-05: Validasi Error",
-          data: buatData(50000000, {
-            suami: 1,
-            istri: 1
-          }),
-          expected: "VALIDATION_ERROR"
-        }
-      ];
-skenario.push(
-  {
-    nama: "TC-06: Aturan Hijab",
-    data: buatData(240000000, {
-      istri: 1,
-      ayah: 1,
-      kakek: 1,
-      anak_laki: 1,
-      saudara_kandung_laki: 1
-    }),
-    expected: "SUCCESS",
-    nominal: {
-      "Istri": 30000000,
-      "Ayah": 40000000,
-      "Anak Laki-laki": 170000000,
-      "Kakek": 0,
-      "Saudara Kandung Laki-laki": 0
-    }
-  },
-  {
-    nama: "TC-07: Pengurangan Bagian Ibu",
-    data: buatData(120000000, {
-      istri: 1,
-      ayah: 1,
-      ibu: 1,
-      saudara_kandung_laki: 2
-    }),
-    expected: "SUCCESS",
-    nominal: {
-      "Istri": 30000000,
-      "Ayah": 70000000,
-      "Ibu": 20000000,
-      "Saudara Kandung Laki-laki": 0
-    }
-  },
-  {
-    nama: "TC-08: Ashabah Saudara Seayah Perempuan",
-    data: buatData(120000000, {
-      anak_perempuan: 1,
-      saudara_seayah_perempuan: 1
-    }),
-    expected: "SUCCESS",
-    nominal: {
-      "Anak Perempuan": 60000000,
-      "Saudara Seayah Perempuan": 60000000
-    }
-  },
-  {
-    nama: "TC-09: Nominal Harta Negatif",
-    data: buatData(-50000000, {
-      anak_laki: 1
-    }),
-    expected: "VALIDATION_ERROR"
-  },
-  {
-    nama: "TC-10: Jumlah Ahli Waris Tidak Valid",
-    data: buatData(50000000, {
-      anak_laki: 1.5
-    }),
-    expected: "VALIDATION_ERROR"
-  },
-  {
-    nama: "TC-11: Kasus di Luar Cakupan",
-    data: buatData(120000000, {
-      kakek: 1,
-      saudara_kandung_laki: 1
-    }),
-    expected: "UNSUPPORTED_CASE"
-  }
-);
-      let pass = 0;
+    ];
 
-      skenario.forEach(item => {
-        let hasil;
-        let lulus = false;
+    // ==========================================
+    // PROSES PENGUJIAN
+    // ==========================================
+
+    const container = document.getElementById("output");
+    const summaryBox = document.getElementById("summary");
+
+    if (typeof hitungWarisan !== "function") {
+
+      summaryBox.className = "fail";
+      summaryBox.textContent =
+        "ERROR: faraidhEngine.js tidak berhasil dimuat.";
+
+    } else {
+
+      let pass = 0;
+      let fail = 0;
+
+      skenarioUji.forEach(item => {
+
+        let hasil = null;
+        const errors = [];
 
         try {
+
           hasil = hitungWarisan(item.data);
 
-          lulus = hasil.status === item.expected;
-
-          if (item.nominal) {
-            lulus = lulus &&
-              Object.entries(item.nominal).every(
-                ([jenis, nominal]) =>
-                  hasil.hasil_pembagian.some(
-                    p => p.jenis_ahli_waris === jenis &&
-                         p.nominal_total === nominal
-                  )
-              );
+          // Periksa status
+          if (hasil.status !== item.expected) {
+            errors.push(
+              "Status tidak sesuai. Diharapkan: " +
+              item.expected + ", Aktual: " + hasil.status
+            );
           }
+
+          // Periksa jenis kasus
+          if (item.kasus && hasil.kasus !== item.kasus) {
+            errors.push("Jenis kasus tidak sesuai.");
+          }
+
+          // Periksa nominal pembagian
+          if (item.nominal) {
+
+            for (const [relasi, nominal] of
+              Object.entries(item.nominal)) {
+
+              const penerima = hasil.hasil_pembagian.find(
+                p => p.jenis_relasi === relasi
+              );
+
+              if (!penerima ||
+                  penerima.nominal_total !== nominal) {
+
+                errors.push(
+                  "Nominal tidak sesuai: " + relasi
+                );
+              }
+            }
+
+            if (
+              hasil.hasil_pembagian.length !==
+              Object.keys(item.nominal).length
+            ) {
+              errors.push("Jumlah kategori ahli waris tidak sesuai.");
+            }
+          }
+
+          // Periksa harta bersih
+          if (
+            item.harta_bersih !== undefined &&
+            hasil.ringkasan_harta?.harta_bersih !==
+            item.harta_bersih
+          ) {
+            errors.push("Harta bersih tidak sesuai.");
+          }
+
+          // Periksa pecahan per orang
+          if (item.pecahan) {
+
+            for (const [relasi, pecahan] of
+              Object.entries(item.pecahan)) {
+
+              const penerima = hasil.hasil_pembagian.find(
+                p => p.jenis_relasi === relasi
+              );
+
+              if (!penerima ||
+                  penerima.bagian_per_orang !== pecahan) {
+
+                errors.push(
+                  "Pecahan per orang tidak sesuai: " + relasi
+                );
+              }
+            }
+          }
+
+          // Periksa keseimbangan distribusi
+          if (hasil.status === "SUCCESS") {
+
+            const totalTerbagi =
+              hasil.hasil_pembagian.reduce(
+                (sum, p) => sum + p.nominal_total,
+                0
+              );
+
+            if (
+              totalTerbagi + hasil.sisa_tidak_terbagi !==
+              hasil.ringkasan_harta.harta_bersih
+            ) {
+              errors.push(
+                "Total pembagian tidak sesuai harta bersih."
+              );
+            }
+          }
+
+          // Input tidak valid tidak boleh menghasilkan pembagian
+          if (
+            item.expected === "VALIDATION_ERROR" &&
+            hasil.hasil_pembagian.length !== 0
+          ) {
+            errors.push("Input tidak valid menghasilkan pembagian.");
+          }
+
         } catch (error) {
-          hasil = { error: error.message };
+
+          errors.push(error.message);
+
         }
 
-        if (lulus) pass++;
+        const berhasil = errors.length === 0;
 
+        if (berhasil) {
+          pass++;
+        } else {
+          fail++;
+        }
+
+        // Tampilkan hasil setiap pengujian
         const card = document.createElement("div");
         card.className = "card";
 
         const judul = document.createElement("h2");
+        judul.className = berhasil ? "pass" : "fail";
         judul.textContent =
-          item.nama + " - " + (lulus ? "PASS" : "FAIL");
+          item.nama + " - " + (berhasil ? "PASS" : "FAIL");
 
-        judul.className = lulus ? "pass" : "fail";
+        const details = document.createElement("details");
+        details.open = !berhasil;
 
-        const detail = document.createElement("pre");
-        detail.textContent = JSON.stringify(hasil, null, 2);
+        const detailTitle = document.createElement("summary");
+        detailTitle.textContent = "Lihat detail hasil";
 
-        card.appendChild(judul);
-        card.appendChild(detail);
+        const pre = document.createElement("pre");
 
-        output.appendChild(card);
+        pre.textContent = JSON.stringify({
+          expected: item.expected,
+          hasil: hasil,
+          errors: errors
+        }, null, 2);
+
+        details.append(detailTitle, pre);
+        card.append(judul, details);
+        container.appendChild(card);
+
       });
 
-      status.textContent =
-        `Total Test: ${skenario.length} | ` +
-        `PASS: ${pass} | FAIL: ${skenario.length - pass}`;
+      // Ringkasan seluruh pengujian
+      summaryBox.className = fail === 0 ? "pass" : "fail";
+
+      summaryBox.textContent =
+        `Total Test: ${skenarioUji.length} | PASS: ${pass} | FAIL: ${fail}`;
+
     }
   </script>
 

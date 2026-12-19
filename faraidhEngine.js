@@ -1,713 +1,16 @@
-/**
- * Modul Mesin Perhitungan Faraidh - MIRAIDH (Versi Lengkap)
- * Mencakup:
- * - Validasi harta, biaya jenazah, utang, dan batas wasiat (maks. 1/3)
- * - Ahli waris inti & perluasan (suami, istri, ayah, ibu, kakek, nenek,
- *   anak, cucu dari anak laki-laki, saudara kandung/seayah/seibu)
- * - Aturan Hijab (penghalang waris)
- * - Kasus Khusus: Umariyatain (Garrawain), 'Aul, dan Radd
- */
-
-function hitungWarisan(input) {
-  // 1. VALIDASI INPUT
-  const validasi = validasiInput(input);
-  if (!validasi.isValid) {
-    return {
-      status: "VALIDATION_ERROR",
-      pesan: validasi.pesan,
-      ringkasan_harta: null,
-      hasil_pembagian: [],
-      sisa_tidak_terbagi: 0
-    };
-  }
-
-  // 2. KALKULASI HARTA BERSIH
-  const totalHarta = input.harta.reduce((sum, item) => sum + Number(item.nominal), 0);
-  const totalKewajiban = (input.kewajiban || []).reduce((sum, item) => sum + Number(item.nominal), 0);
-  const hartaBersih = totalHarta - totalKewajiban;
-
-  if (hartaBersih <= 0) {
-    return {
-      status: "VALIDATION_ERROR",
-      pesan: "Harta habis digunakan untuk melunasi kewajiban pewaris, tidak ada harta yang dapat dibagikan.",
-      ringkasan_harta: {
-        total_harta: totalHarta,
-        total_kewajiban: totalKewajiban,
-        harta_bersih: hartaBersih
-      },
-      hasil_pembagian: [],
-      sisa_tidak_terbagi: 0
-    };
-  }
-
-  // 3. REKAP JUMLAH AHLI WARIS
-  const aw = {
-    suami: 0,
-    istri: 0,
-    ayah: 0,
-    ibu: 0,
-    kakek: 0, // Kakek dari ayah
-    nenek: 0, // Nenek dari ibu/ayah
-    anak_laki: 0,
-    anak_perempuan: 0,
-    cucu_laki: 0, // Dari anak laki-laki
-    cucu_perempuan: 0, // Dari anak laki-laki
-    saudara_kandung_laki: 0,
-    saudara_kandung_perempuan: 0,
-    saudara_seayah_laki: 0,
-    saudara_seayah_perempuan: 0,
-    saudara_seibu: 0
-  };
-
-  for (const item of input.ahli_waris) {
-    if (Object.prototype.hasOwnProperty.call(aw, item.jenis_relasi)) {
-      aw[item.jenis_relasi] += Number(item.jumlah);
-    }
-  }
-
-  // 4. TERAPKAN ATURAN HIJAB (PENGHALANG WARIS)
-  const daftarMahjub = [];
-  const tandaiMahjub = (label, jumlah, alasan) => {
-    if (jumlah > 0) {
-      daftarMahjub.push({
-        jenis_ahli_waris: label,
-        jumlah_orang: jumlah,
-        bagian: "Mahjub (Terhalang)",
-        unit: 0,
-        isAshabah: false,
-        keterangan: alasan
-      });
-    }
-  };
-
-  const hasChild = aw.anak_laki > 0 || aw.anak_perempuan > 0;
-  const hasDescendant = hasChild || aw.cucu_laki > 0 || aw.cucu_perempuan > 0;
-  const hasMaleDescendant = aw.anak_laki > 0 || aw.cucu_laki > 0;
-
-  // Kakek terhalang oleh Ayah
-  if (aw.kakek > 0 && aw.ayah > 0) {
-    tandaiMahjub("Kakek", aw.kakek, "Terhalang (mahjub) karena adanya ayah.");
-    aw.kakek = 0;
-  }
-
-  // Nenek terhalang oleh Ibu
-  if (aw.nenek > 0 && aw.ibu > 0) {
-    tandaiMahjub("Nenek", aw.nenek, "Terhalang (mahjub) karena adanya ibu.");
-    aw.nenek = 0;
-  }
-
-  // Cucu laki-laki & perempuan terhalang oleh Anak laki-laki
-  if (aw.anak_laki > 0) {
-    if (aw.cucu_laki > 0) {
-      tandaiMahjub("Cucu Laki-laki", aw.cucu_laki, "Terhalang (mahjub) karena adanya anak laki-laki.");
-      aw.cucu_laki = 0;
-    }
-    if (aw.cucu_perempuan > 0) {
-      tandaiMahjub("Cucu Perempuan", aw.cucu_perempuan, "Terhalang (mahjub) karena adanya anak laki-laki.");
-      aw.cucu_perempuan = 0;
-    }
-  }
-  // Cucu perempuan juga terhalang oleh 2+ anak perempuan jika tidak ada cucu laki-laki
-  if (aw.anak_perempuan >= 2 && aw.cucu_perempuan > 0 && aw.cucu_laki === 0) {
-    tandaiMahjub("Cucu Perempuan", aw.cucu_perempuan, "Terhalang (mahjub) karena adanya 2 anak perempuan atau lebih dan tidak ada cucu laki-laki.");
-    aw.cucu_perempuan = 0;
-  }
-
-  // Semua saudara terhalang oleh keturunan laki-laki atau ayah
-  if (hasMaleDescendant || aw.ayah > 0) {
-    const alasan = hasMaleDescendant
-      ? "Terhalang (mahjub) karena adanya keturunan laki-laki (anak/cucu laki-laki)."
-      : "Terhalang (mahjub) karena adanya ayah.";
-
-    if (aw.saudara_kandung_laki > 0) { tandaiMahjub("Saudara Kandung Laki-laki", aw.saudara_kandung_laki, alasan); aw.saudara_kandung_laki = 0; }
-    if (aw.saudara_kandung_perempuan > 0) { tandaiMahjub("Saudara Kandung Perempuan", aw.saudara_kandung_perempuan, alasan); aw.saudara_kandung_perempuan = 0; }
-    if (aw.saudara_seayah_laki > 0) { tandaiMahjub("Saudara Seayah Laki-laki", aw.saudara_seayah_laki, alasan); aw.saudara_seayah_laki = 0; }
-    if (aw.saudara_seayah_perempuan > 0) { tandaiMahjub("Saudara Seayah Perempuan", aw.saudara_seayah_perempuan, alasan); aw.saudara_seayah_perempuan = 0; }
-    if (aw.saudara_seibu > 0) { tandaiMahjub("Saudara Seibu", aw.saudara_seibu, alasan); aw.saudara_seibu = 0; }
-  }
-
-  // Saudara seibu juga terhalang oleh keturunan perempuan atau kakek
-  if (aw.saudara_seibu > 0 && (hasDescendant || aw.kakek > 0)) {
-    const alasan = hasDescendant
-      ? "Terhalang (mahjub) karena pewaris memiliki keturunan."
-      : "Terhalang (mahjub) karena adanya kakek.";
-    tandaiMahjub("Saudara Seibu", aw.saudara_seibu, alasan);
-    aw.saudara_seibu = 0;
-  }
-
-  // Saudara seayah terhalang oleh saudara kandung laki-laki
-  if (aw.saudara_kandung_laki > 0) {
-    if (aw.saudara_seayah_laki > 0) {
-      tandaiMahjub("Saudara Seayah Laki-laki", aw.saudara_seayah_laki, "Terhalang (mahjub) karena adanya saudara kandung laki-laki.");
-      aw.saudara_seayah_laki = 0;
-    }
-    if (aw.saudara_seayah_perempuan > 0) {
-      tandaiMahjub("Saudara Seayah Perempuan", aw.saudara_seayah_perempuan, "Terhalang (mahjub) karena adanya saudara kandung laki-laki.");
-      aw.saudara_seayah_perempuan = 0;
-    }
-  }
-
-  // Saudara seayah perempuan terhalang oleh 2+ saudara kandung perempuan (jika tidak ada saudara seayah laki-laki)
-  if (aw.saudara_kandung_perempuan >= 2 && aw.saudara_seayah_perempuan > 0 && aw.saudara_seayah_laki === 0) {
-    tandaiMahjub("Saudara Seayah Perempuan", aw.saudara_seayah_perempuan, "Terhalang (mahjub) karena adanya 2 saudara kandung perempuan atau lebih.");
-    aw.saudara_seayah_perempuan = 0;
-  }
-
-  const totalSaudara =
-    aw.saudara_kandung_laki +
-    aw.saudara_kandung_perempuan +
-    aw.saudara_seayah_laki +
-    aw.saudara_seayah_perempuan +
-    aw.saudara_seibu;
-
-  // 5. PERHITUNGAN ASHABUL FURUDH (BASIS KPK 24)
-  const BASIS = 24;
-  let furudhUnits = 0;
-  const daftarPenerima = [];
-
-  // A. SUAMI
-  if (aw.suami > 0) {
-    const unit = hasDescendant ? 6 : 12; // 1/4 atau 1/2
-    furudhUnits += unit;
-    daftarPenerima.push({
-      jenis_ahli_waris: "Suami",
-      jumlah_orang: aw.suami,
-      bagian: hasDescendant ? "1/4" : "1/2",
-      unit,
-      isAshabah: false,
-      isSpouse: true,
-      keterangan: hasDescendant
-        ? "Mendapat 1/4 karena pewaris memiliki keturunan."
-        : "Mendapat 1/2 karena pewaris tidak memiliki keturunan."
-    });
-  }
-
-  // B. ISTRI
-  if (aw.istri > 0) {
-    const unit = hasDescendant ? 3 : 6; // 1/8 atau 1/4
-    furudhUnits += unit;
-    const ketJumlah = aw.istri > 1 ? ` (dibagi rata untuk ${aw.istri} istri)` : "";
-    daftarPenerima.push({
-      jenis_ahli_waris: "Istri",
-      jumlah_orang: aw.istri,
-      bagian: hasDescendant ? "1/8" : "1/4",
-      unit,
-      isAshabah: false,
-      isSpouse: true,
-      keterangan: hasDescendant
-        ? `Mendapat 1/8 karena pewaris memiliki keturunan${ketJumlah}.`
-        : `Mendapat 1/4 karena pewaris tidak memiliki keturunan${ketJumlah}.`
-    });
-  }
-
-  // Cek Umariyatain (Garrawain): Hanya Pasangan + Ayah + Ibu tanpa keturunan & tanpa 2+ saudara
-  const isUmariyatain =
-    !hasDescendant &&
-    totalSaudara < 2 &&
-    (aw.suami > 0 || aw.istri > 0) &&
-    aw.ayah > 0 &&
-    aw.ibu > 0;
-
-  // C. IBU
-  if (aw.ibu > 0) {
-    if (isUmariyatain) {
-      const sisaSetelahPasangan = BASIS - furudhUnits;
-      const unitIbu = sisaSetelahPasangan / 3;
-      furudhUnits += unitIbu;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Ibu",
-        jumlah_orang: 1,
-        bagian: "1/3 Sisa (Umariyatain)",
-        unit: unitIbu,
-        isAshabah: false,
-        isSpouse: false,
-        keterangan: "Mendapat 1/3 dari sisa harta setelah bagian pasangan (kasus Umariyatain)."
-      });
-    } else {
-      const dapatSeperEnam = hasDescendant || totalSaudara >= 2;
-      const unit = dapatSeperEnam ? 4 : 8; // 1/6 atau 1/3
-      furudhUnits += unit;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Ibu",
-        jumlah_orang: 1,
-        bagian: dapatSeperEnam ? "1/6" : "1/3",
-        unit,
-        isAshabah: false,
-        isSpouse: false,
-        keterangan: dapatSeperEnam
-          ? "Mendapat 1/6 karena pewaris memiliki keturunan atau 2 saudara/lebih."
-          : "Mendapat 1/3 karena pewaris tidak memiliki keturunan dan saudara kurang dari 2."
-      });
-    }
-  }
-
-  // D. NENEK (jika Ibu tidak ada)
-  if (aw.nenek > 0) {
-    const unit = 4; // 1/6
-    furudhUnits += unit;
-    daftarPenerima.push({
-      jenis_ahli_waris: "Nenek",
-      jumlah_orang: aw.nenek,
-      bagian: "1/6",
-      unit,
-      isAshabah: false,
-      isSpouse: false,
-      keterangan: "Mendapat 1/6 karena tidak ada ibu."
-    });
-  }
-
-  // E. AYAH / KAKEK
-  let ayahAtauKakekEntry = null;
-  const labelAyahKakek = aw.ayah > 0 ? "Ayah" : "Kakek";
-  if (aw.ayah > 0 || aw.kakek > 0) {
-    if (hasMaleDescendant) {
-      const unit = 4; // 1/6
-      furudhUnits += unit;
-      daftarPenerima.push({
-        jenis_ahli_waris: labelAyahKakek,
-        jumlah_orang: 1,
-        bagian: "1/6",
-        unit,
-        isAshabah: false,
-        isSpouse: false,
-        keterangan: `Mendapat 1/6 karena pewaris memiliki keturunan laki-laki.`
-      });
-    } else if (hasDescendant) {
-      const unit = 4; // 1/6 + potensi sisa
-      furudhUnits += unit;
-      ayahAtauKakekEntry = {
-        jenis_ahli_waris: labelAyahKakek,
-        jumlah_orang: 1,
-        bagian: "1/6",
-        unit,
-        isAshabah: true,
-        isSpouse: false,
-        keterangan: "Mendapat 1/6 karena pewaris memiliki keturunan perempuan."
-      };
-      daftarPenerima.push(ayahAtauKakekEntry);
-    } else {
-      ayahAtauKakekEntry = {
-        jenis_ahli_waris: labelAyahKakek,
-        jumlah_orang: 1,
-        bagian: "Sisa (Ashabah)",
-        unit: 0,
-        isAshabah: true,
-        isSpouse: false,
-        keterangan: "Mendapat seluruh sisa harta (Ashabah) karena pewaris tidak memiliki keturunan."
-      };
-      daftarPenerima.push(ayahAtauKakekEntry);
-    }
-  }
-
-  // F. ANAK PEREMPUAN (jika tanpa anak laki-laki)
-  if (aw.anak_perempuan > 0 && aw.anak_laki === 0) {
-    const unit = aw.anak_perempuan === 1 ? 12 : 16; // 1/2 atau 2/3
-    furudhUnits += unit;
-    daftarPenerima.push({
-      jenis_ahli_waris: "Anak Perempuan",
-      jumlah_orang: aw.anak_perempuan,
-      bagian: aw.anak_perempuan === 1 ? "1/2" : "2/3",
-      unit,
-      isAshabah: false,
-      isSpouse: false,
-      keterangan: aw.anak_perempuan === 1
-        ? "Mendapat 1/2 karena anak perempuan tunggal tanpa anak laki-laki."
-        : `Mendapat 2/3 karena berjumlah ${aw.anak_perempuan} orang tanpa anak laki-laki.`
-    });
-  }
-
-  // G. CUCU PEREMPUAN (jika tanpa anak laki-laki & tanpa cucu laki-laki)
-  if (aw.cucu_perempuan > 0 && aw.cucu_laki === 0) {
-    if (aw.anak_perempuan === 1) {
-      const unit = 4; // 1/6 pelengkap 2/3
-      furudhUnits += unit;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Cucu Perempuan",
-        jumlah_orang: aw.cucu_perempuan,
-        bagian: "1/6",
-        unit,
-        isAshabah: false,
-        isSpouse: false,
-        keterangan: "Mendapat 1/6 sebagai pelengkap bagian 2/3 bersama 1 anak perempuan."
-      });
-    } else if (aw.anak_perempuan === 0) {
-      const unit = aw.cucu_perempuan === 1 ? 12 : 16;
-      furudhUnits += unit;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Cucu Perempuan",
-        jumlah_orang: aw.cucu_perempuan,
-        bagian: aw.cucu_perempuan === 1 ? "1/2" : "2/3",
-        unit,
-        isAshabah: false,
-        isSpouse: false,
-        keterangan: aw.cucu_perempuan === 1
-          ? "Mendapat 1/2 karena tunggal dan tidak ada anak."
-          : `Mendapat 2/3 karena berjumlah ${aw.cucu_perempuan} orang dan tidak ada anak.`
-      });
-    }
-  }
-
-  // H. SAUDARA SEIBU (jika tidak terhalang)
-  if (aw.saudara_seibu > 0) {
-    const unit = aw.saudara_seibu === 1 ? 4 : 8; // 1/6 atau 1/3 dibagi rata
-    furudhUnits += unit;
-    daftarPenerima.push({
-      jenis_ahli_waris: "Saudara Seibu",
-      jumlah_orang: aw.saudara_seibu,
-      bagian: aw.saudara_seibu === 1 ? "1/6" : "1/3",
-      unit,
-      isAshabah: false,
-      isSpouse: false,
-      keterangan: aw.saudara_seibu === 1
-        ? "Mendapat 1/6 karena seorang diri dalam kondisi kalalah."
-        : `Mendapat 1/3 dibagi rata untuk ${aw.saudara_seibu} saudara seibu (laki-laki & perempuan sama besar).`
-    });
-  }
-
-  // I. SAUDARA KANDUNG PEREMPUAN (Ashabul Furudh jika tanpa saudara kandung laki-laki & tanpa keturunan perempuan)
-  if (aw.saudara_kandung_perempuan > 0 && aw.saudara_kandung_laki === 0 && !hasDescendant) {
-    const unit = aw.saudara_kandung_perempuan === 1 ? 12 : 16;
-    furudhUnits += unit;
-    daftarPenerima.push({
-      jenis_ahli_waris: "Saudara Kandung Perempuan",
-      jumlah_orang: aw.saudara_kandung_perempuan,
-      bagian: aw.saudara_kandung_perempuan === 1 ? "1/2" : "2/3",
-      unit,
-      isAshabah: false,
-      isSpouse: false,
-      keterangan: aw.saudara_kandung_perempuan === 1
-        ? "Mendapat 1/2 karena tunggal dalam kondisi kalalah."
-        : `Mendapat 2/3 karena berjumlah ${aw.saudara_kandung_perempuan} orang.`
-    });
-  }
-
-  // J. SAUDARA SEAYAH PEREMPUAN (Ashabul Furudh jika tanpa saudara seayah laki-laki & tanpa keturunan perempuan)
-  if (aw.saudara_seayah_perempuan > 0 && aw.saudara_seayah_laki === 0 && !hasDescendant) {
-    if (aw.saudara_kandung_perempuan === 1) {
-      const unit = 4; // 1/6 pelengkap 2/3
-      furudhUnits += unit;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Saudara Seayah Perempuan",
-        jumlah_orang: aw.saudara_seayah_perempuan,
-        bagian: "1/6",
-        unit,
-        isAshabah: false,
-        isSpouse: false,
-        keterangan: "Mendapat 1/6 sebagai pelengkap 2/3 bersama 1 saudara kandung perempuan."
-      });
-    } else if (aw.saudara_kandung_perempuan === 0) {
-      const unit = aw.saudara_seayah_perempuan === 1 ? 12 : 16;
-      furudhUnits += unit;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Saudara Seayah Perempuan",
-        jumlah_orang: aw.saudara_seayah_perempuan,
-        bagian: aw.saudara_seayah_perempuan === 1 ? "1/2" : "2/3",
-        unit,
-        isAshabah: false,
-        isSpouse: false,
-        keterangan: aw.saudara_seayah_perempuan === 1
-          ? "Mendapat 1/2 karena tunggal dalam kondisi kalalah."
-          : `Mendapat 2/3 karena berjumlah ${aw.saudara_seayah_perempuan} orang.`
-      });
-    }
-  }
-
-  // 6. PENANGANAN 'AUL, ASHABAH, DAN RADD
-  let pembagiAkhir = BASIS;
-  let statusKasus = "NORMAL";
-
-  if (furudhUnits > BASIS) {
-    // KASUS 'AUL: Penyebut dinaikkan sebesar total unit agar proporsional
-    pembagiAkhir = furudhUnits;
-    statusKasus = "AUL";
-  } else if (furudhUnits < BASIS) {
-    const sisaUnits = BASIS - furudhUnits;
-
-    if (aw.anak_laki > 0) {
-      const totalBobot = aw.anak_laki * 2 + aw.anak_perempuan;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Anak Laki-laki",
-        jumlah_orang: aw.anak_laki,
-        bagian: aw.anak_perempuan > 0 ? "Sisa (Ashabah 2:1)" : "Sisa (Ashabah)",
-        unit: sisaUnits * ((aw.anak_laki * 2) / totalBobot),
-        isAshabah: true,
-        isSpouse: false,
-        keterangan: aw.anak_perempuan > 0
-          ? "Menjadi Ashabah bersama anak perempuan dengan rasio 2:1."
-          : "Mengambil seluruh sisa harta (Ashabah)."
-      });
-      if (aw.anak_perempuan > 0) {
-        daftarPenerima.push({
-          jenis_ahli_waris: "Anak Perempuan",
-          jumlah_orang: aw.anak_perempuan,
-          bagian: "Sisa (Ashabah 2:1)",
-          unit: sisaUnits * (aw.anak_perempuan / totalBobot),
-          isAshabah: true,
-          isSpouse: false,
-          keterangan: "Menjadi Ashabah bil Ghair bersama anak laki-laki dengan rasio 1:2."
-        });
-      }
-    } else if (aw.cucu_laki > 0) {
-      const totalBobot = aw.cucu_laki * 2 + aw.cucu_perempuan;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Cucu Laki-laki",
-        jumlah_orang: aw.cucu_laki,
-        bagian: aw.cucu_perempuan > 0 ? "Sisa (Ashabah 2:1)" : "Sisa (Ashabah)",
-        unit: sisaUnits * ((aw.cucu_laki * 2) / totalBobot),
-        isAshabah: true,
-        isSpouse: false,
-        keterangan: "Mengambil sisa harta sebagai Ashabah."
-      });
-      if (aw.cucu_perempuan > 0) {
-        daftarPenerima.push({
-          jenis_ahli_waris: "Cucu Perempuan",
-          jumlah_orang: aw.cucu_perempuan,
-          bagian: "Sisa (Ashabah 2:1)",
-          unit: sisaUnits * (aw.cucu_perempuan / totalBobot),
-          isAshabah: true,
-          isSpouse: false,
-          keterangan: "Menjadi Ashabah bil Ghair bersama cucu laki-laki."
-        });
-      }
-    } else if (ayahAtauKakekEntry) {
-      ayahAtauKakekEntry.unit += sisaUnits;
-      if (hasDescendant) {
-        ayahAtauKakekEntry.bagian = "1/6 + Sisa (Ashabah)";
-        ayahAtauKakekEntry.keterangan = "Mendapat 1/6 (Furudh) ditambah sisa harta (Ashabah).";
-      }
-    } else if (aw.saudara_kandung_laki > 0) {
-      const totalBobot = aw.saudara_kandung_laki * 2 + aw.saudara_kandung_perempuan;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Saudara Kandung Laki-laki",
-        jumlah_orang: aw.saudara_kandung_laki,
-        bagian: aw.saudara_kandung_perempuan > 0 ? "Sisa (Ashabah 2:1)" : "Sisa (Ashabah)",
-        unit: sisaUnits * ((aw.saudara_kandung_laki * 2) / totalBobot),
-        isAshabah: true,
-        isSpouse: false,
-        keterangan: "Mengambil sisa harta sebagai Ashabah."
-      });
-      if (aw.saudara_kandung_perempuan > 0) {
-        daftarPenerima.push({
-          jenis_ahli_waris: "Saudara Kandung Perempuan",
-          jumlah_orang: aw.saudara_kandung_perempuan,
-          bagian: "Sisa (Ashabah 2:1)",
-          unit: sisaUnits * (aw.saudara_kandung_perempuan / totalBobot),
-          isAshabah: true,
-          isSpouse: false,
-          keterangan: "Menjadi Ashabah bil Ghair bersama saudara kandung laki-laki."
-        });
-      }
-    } else if (aw.saudara_kandung_perempuan > 0 && hasDescendant) {
-      // Ashabah ma'al ghair
-      daftarPenerima.push({
-        jenis_ahli_waris: "Saudara Kandung Perempuan",
-        jumlah_orang: aw.saudara_kandung_perempuan,
-        bagian: "Sisa (Ashabah ma'al Ghair)",
-        unit: sisaUnits,
-        isAshabah: true,
-        isSpouse: false,
-        keterangan: "Menjadi Ashabah ma'al Ghair karena bersama keturunan perempuan."
-      });
-    } else if (aw.saudara_seayah_laki > 0) {
-      const totalBobot = aw.saudara_seayah_laki * 2 + aw.saudara_seayah_perempuan;
-      daftarPenerima.push({
-        jenis_ahli_waris: "Saudara Seayah Laki-laki",
-        jumlah_orang: aw.saudara_seayah_laki,
-        bagian: aw.saudara_seayah_perempuan > 0 ? "Sisa (Ashabah 2:1)" : "Sisa (Ashabah)",
-        unit: sisaUnits * ((aw.saudara_seayah_laki * 2) / totalBobot),
-        isAshabah: true,
-        isSpouse: false,
-        keterangan: "Mengambil sisa harta sebagai Ashabah."
-      });
-      if (aw.saudara_seayah_perempuan > 0) {
-        daftarPenerima.push({
-          jenis_ahli_waris: "Saudara Seayah Perempuan",
-          jumlah_orang: aw.saudara_seayah_perempuan,
-          bagian: "Sisa (Ashabah 2:1)",
-          unit: sisaUnits * (aw.saudara_seayah_perempuan / totalBobot),
-          isAshabah: true,
-          isSpouse: false,
-          keterangan: "Menjadi Ashabah bil Ghair bersama saudara seayah laki-laki."
-        });
-      }
-    } else {
-      // KASUS RADD: Tidak ada Ashabah, sisa dikembalikan ke Ashhabul Furudh selain pasangan
-      const penerimaRadd = daftarPenerima.filter((p) => !p.isSpouse);
-      if (penerimaRadd.length > 0) {
-        const totalUnitRadd = penerimaRadd.reduce((sum, p) => sum + p.unit, 0);
-        for (const p of penerimaRadd) {
-          p.unit += sisaUnits * (p.unit / totalUnitRadd);
-          p.bagian += " + Radd";
-          p.keterangan += " Mendapat tambahan Radd (pengembalian sisa proporsional).";
-        }
-        statusKasus = "RADD";
-      } else {
-        // Hanya pasangan saja tanpa ahli waris nasab -> sisa ke Baitul Mal / diserahkan ke pasangan sesuai kebijakan
-        return {
-          status: "SUCCESS",
-          kasus: "SISA_BAITUL_MAL",
-          pesan: "Perhitungan selesai. Karena hanya ada pasangan (suami/istri), sisa harta diserahkan ke Baitul Mal.",
-          ringkasan_harta: { total_harta: totalHarta, total_kewajiban: totalKewajiban, harta_bersih: hartaBersih },
-          hasil_pembagian: daftarPenerima.concat(daftarMahjub).map((p, idx) => ({
-            id_hasil: idx + 1,
-            jenis_ahli_waris: p.jenis_ahli_waris,
-            jumlah_orang: p.jumlah_orang,
-            bagian: p.bagian,
-            nominal_total: Math.round((p.unit / BASIS) * hartaBersih),
-            nominal_per_orang: Math.round(((p.unit / BASIS) * hartaBersih) / p.jumlah_orang),
-            keterangan: p.keterangan
-          })),
-          sisa_tidak_terbagi: Math.round((sisaUnits / BASIS) * hartaBersih)
-        };
-      }
-    }
-  }
-
-  // 7. KONVERSI UNIT KE NOMINAL RUPIAH
-  let totalTerbagi = 0;
-  const hasilPembagian = daftarPenerima.map((p, index) => {
-    const nominalTotal = Math.round((p.unit / pembagiAkhir) * hartaBersih);
-    totalTerbagi += nominalTotal;
-    return {
-      id_hasil: index + 1,
-      jenis_ahli_waris: p.jenis_ahli_waris,
-      jumlah_orang: p.jumlah_orang,
-      bagian: statusKasus === "AUL" ? `${p.bagian} ('Aul)` : p.bagian,
-      nominal_total: nominalTotal,
-      nominal_per_orang: Math.round(nominalTotal / p.jumlah_orang),
-      keterangan: p.keterangan
-    };
-  });
-
-  // Penyesuaian selisih pembulatan Rp 1
-  const selisihPembulatan = hartaBersih - totalTerbagi;
-  if (selisihPembulatan !== 0 && hasilPembagian.length > 0) {
-    const lastIdx = hasilPembagian.length - 1;
-    hasilPembagian[lastIdx].nominal_total += selisihPembulatan;
-    hasilPembagian[lastIdx].nominal_per_orang = Math.round(
-      hasilPembagian[lastIdx].nominal_total / hasilPembagian[lastIdx].jumlah_orang
-    );
-  }
-
-  // Gabungkan daftar ahli waris yang terhalang (mahjub) di bagian bawah
-  daftarMahjub.forEach((m) => {
-    hasilPembagian.push({
-      id_hasil: hasilPembagian.length + 1,
-      jenis_ahli_waris: m.jenis_ahli_waris,
-      jumlah_orang: m.jumlah_orang,
-      bagian: m.bagian,
-      nominal_total: 0,
-      nominal_per_orang: 0,
-      keterangan: m.keterangan
-    });
-  });
-
-  const pesanKasus =
-    statusKasus === "AUL"
-      ? "Perhitungan berhasil menggunakan metode 'Aul (pengurangan proporsional karena total bagian melebihi 1)."
-      : statusKasus === "RADD"
-      ? "Perhitungan berhasil menggunakan metode Radd (pengembalian sisa proporsional kepada Ashhabul Furudh selain pasangan)."
-      : isUmariyatain
-      ? "Perhitungan berhasil menggunakan kasus khusus Umariyatain (Garrawain)."
-      : "Perhitungan pembagian warisan berhasil dilakukan sesuai ketentuan Faraidh.";
-
-  return {
-    status: "SUCCESS",
-    kasus: isUmariyatain ? "UMARIYATAIN" : statusKasus,
-    pesan: pesanKasus,
-    ringkasan_harta: {
-      total_harta: totalHarta,
-      total_kewajiban: totalKewajiban,
-      harta_bersih: hartaBersih
-    },
-    hasil_pembagian: hasilPembagian,
-    sisa_tidak_terbagi: 0
-  };
-}
-
-function validasiInput(input) {
-  if (!input || !input.harta || input.harta.length === 0) {
-    return { isValid: false, pesan: "Data harta peninggalan wajib diisi." };
-  }
-
-  let totalHarta = 0;
-  for (const h of input.harta) {
-    if (isNaN(h.nominal) || Number(h.nominal) <= 0) {
-      return { isValid: false, pesan: `Nominal harta "${h.nama_harta || "Harta"}" harus lebih dari 0.` };
-    }
-    totalHarta += Number(h.nominal);
-  }
-
-  let biayaJenazah = 0;
-  let hutang = 0;
-  let wasiat = 0;
-
-  for (const k of input.kewajiban || []) {
-    if (isNaN(k.nominal) || Number(k.nominal) < 0) {
-      return { isValid: false, pesan: `Nominal kewajiban "${k.jenis_kewajiban || "Kewajiban"}" tidak boleh negatif.` };
-    }
-    const jenis = (k.jenis_kewajiban || "").toLowerCase();
-    if (jenis.includes("jenazah")) biayaJenazah += Number(k.nominal);
-    else if (jenis.includes("hutang") || jenis.includes("utang")) hutang += Number(k.nominal);
-    else if (jenis.includes("wasiat")) wasiat += Number(k.nominal);
-  }
-
-  const hartaSetelahUtang = totalHarta - biayaJenazah - hutang;
-  // Perbaikan edge case: harta habis untuk jenazah/utang tapi masih ada wasiat
-  if (hartaSetelahUtang <= 0 && wasiat > 0) {
-    return { isValid: false, pesan: "Wasiat tidak dapat ditunaikan karena harta habis untuk biaya jenazah dan pelunasan utang." };
-  }
-  if (hartaSetelahUtang > 0 && wasiat > hartaSetelahUtang / 3) {
-    return { isValid: false, pesan: "Nominal wasiat melebihi batas maksimal syariat (1/3 dari harta setelah biaya jenazah dan utang)." };
-  }
-
-  if (!input.ahli_waris || input.ahli_waris.length === 0) {
-    return { isValid: false, pesan: "Minimal harus ada 1 ahli waris yang dimasukkan." };
-  }
-
-  const count = {
-    suami: 0, istri: 0, ayah: 0, ibu: 0, kakek: 0, nenek: 0,
-    anak_laki: 0, anak_perempuan: 0, cucu_laki: 0, cucu_perempuan: 0,
-    saudara_kandung_laki: 0, saudara_kandung_perempuan: 0,
-    saudara_seayah_laki: 0, saudara_seayah_perempuan: 0, saudara_seibu: 0
-  };
-
-  for (const aw of input.ahli_waris) {
-    if (Number(aw.jumlah) < 0 || isNaN(aw.jumlah)) {
-      return { isValid: false, pesan: "Jumlah ahli waris tidak valid." };
-    }
-    if (Object.prototype.hasOwnProperty.call(count, aw.jenis_relasi)) {
-      count[aw.jenis_relasi] += Number(aw.jumlah);
-    }
-  }
-
-  const totalOrang = Object.values(count).reduce((a, b) => a + b, 0);
-  if (totalOrang <= 0) {
-    return { isValid: false, pesan: "Jumlah ahli waris harus minimal 1 orang." };
-  }
-  if (count.suami > 0 && count.istri > 0) {
-    return { isValid: false, pesan: "Data tidak valid: Pewaris tidak dapat memiliki suami dan istri sekaligus." };
-  }
-  if (count.suami > 1 || count.ayah > 1 || count.ibu > 1 || count.kakek > 1) {
-    return { isValid: false, pesan: "Jumlah suami, ayah, ibu, atau kakek tidak boleh lebih dari 1 orang." };
-  }
-  if (count.istri > 4) {
-    return { isValid: false, pesan: "Jumlah istri maksimal 4 orang." };
-  }
-
-  return { isValid: true, pesan: "Valid" };
-}
-
-if (typeof module !== "undefined" && module.exports) {
-  module.exports = { hitungWarisan, validasiInput };
-}"use strict";
+"use strict";
 
 /**
  * MIRAIDH — Mesin perhitungan warisan (CommonJS / Node.js).
  * Acuan: SKPL MIRAIDH dan Panduan Praktis Pembagian Waris, Kemenag RI (2013).
  *
- * Cakupan: ahli waris inti, kakek dari ayah, nenek satu tingkat dari ayah/ibu,
- * cucu satu tingkat dari anak laki-laki, saudara kandung/seayah/seibu.
+ * Cakupan UI/UX v2: 23 dari 25 pilihan ahli waris pada UI, termasuk
+ * saudara seibu menurut jenis kelamin, keponakan laki-laki (dari saudara
+ * laki-laki sekandung/seayah), paman dari pihak ayah, dan anak laki-laki
+ * paman dari pihak ayah. Mu'tiq dan Mu'tiqah (wala') dikenali tetapi tidak
+ * dihitung oleh aplikasi simulasi kontemporer.
+ * Pilihan didasarkan pada model faraidh klasik dalam buku acuan, bukan
+ * implementasi seluruh ketentuan KHI (misalnya ahli waris pengganti).
  * Harta harus merupakan milik pewaris yang siap dihitung (bukan seluruh
  * harta bersama); ahli waris diasumsikan memenuhi syarat kewarisan.
  * Wasiat standar diasumsikan sah, untuk bukan ahli waris, maksimal 1/3.
@@ -715,6 +18,11 @@ if (typeof module !== "undefined" && module.exports) {
  * di luar cakupan harus dirujuk ke ahli; jangan memaksakan hasil.
  *
  * Panggil hitungWarisan(input, options?) atau validasiInput(input).
+ * getDaftarRelasi() mengembalikan daftar 25 pilihan UI dan batas jumlahnya.
+ * Data biodata pengguna disimpan oleh frontend secara terpisah; opsional
+ * input.pewaris.jenis_kelamin untuk validasi pasangan.
+ * Hasil memuat pecahan kelompok/per orang, persentase, jenis bagian,
+ * referensi aturan, dan ringkasan distribusi untuk kartu, grafik, dan PDF.
  * Tidak membutuhkan paket npm pihak ketiga.
  */
 
@@ -735,14 +43,39 @@ const LABEL = Object.freeze({
   saudara_kandung_perempuan: "Saudara Kandung Perempuan",
   saudara_seayah_laki: "Saudara Seayah Laki-laki",
   saudara_seayah_perempuan: "Saudara Seayah Perempuan",
-  saudara_seibu: "Saudara Seibu"
+  saudara_seibu: "Saudara Seibu", // kompatibilitas input lama
+  saudara_seibu_laki: "Saudara Seibu Laki-laki",
+  saudara_seibu_perempuan: "Saudara Seibu Perempuan",
+  anak_saudara_kandung_laki: "Anak Laki-laki dari Saudara Laki-laki Sekandung",
+  anak_saudara_seayah_laki: "Anak Laki-laki dari Saudara Laki-laki Seayah",
+  paman_kandung: "Paman Sekandung dari Pihak Ayah",
+  paman_seayah: "Paman Seayah dari Pihak Ayah",
+  anak_paman_kandung_laki: "Anak Laki-laki Paman Sekandung dari Pihak Ayah",
+  anak_paman_seayah_laki: "Anak Laki-laki Paman Seayah dari Pihak Ayah",
+  mutiq: "Mu'tiq",
+  mutiqah: "Mu'tiqah"
 });
 
 const KEYS = Object.keys(LABEL);
 const SPOUSE = ["suami", "istri"];
+const MATERNAL_SIBLINGS = [
+  "saudara_seibu", "saudara_seibu_laki", "saudara_seibu_perempuan"
+];
 const SISTERS_BROTHERS = [
   "saudara_kandung_laki", "saudara_kandung_perempuan",
-  "saudara_seayah_laki", "saudara_seayah_perempuan", "saudara_seibu"
+  "saudara_seayah_laki", "saudara_seayah_perempuan", ...MATERNAL_SIBLINGS
+];
+// Ashabah bi an-nafsi dari jalur saudara dan paman, urutan kuat ke lemah
+// menurut golongan, derajat, dan kekuatan nasab (Kemenag, hlm. 47–49).
+const COLLATERALS = [
+  "anak_saudara_kandung_laki", "anak_saudara_seayah_laki",
+  "paman_kandung", "paman_seayah",
+  "anak_paman_kandung_laki", "anak_paman_seayah_laki"
+];
+const HISTORICAL = ["mutiq", "mutiqah"];
+const LEGACY_KEYS = ["nenek", "saudara_seibu"];
+const MAX_ONE = [
+  "suami", "ayah", "ibu", "kakek", "nenek_dari_ayah", "nenek_dari_ibu"
 ];
 const SIDE_SIBLINGS = [
   "saudara_seayah_laki", "saudara_seayah_perempuan"
@@ -752,7 +85,21 @@ const FULL_AND_SIDE = [
 ];
 const GRANDMOTHERS = ["nenek", "nenek_dari_ayah", "nenek_dari_ibu"];
 const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
-const DISCLAIMER = "Simulasi edukatif berdasarkan data dan cakupan aturan MIRAIDH; bukan penetapan hukum waris. Verifikasi dengan ahli faraidh atau pihak berwenang sebelum pembagian nyata.";
+const DISCLAIMER = "Simulasi edukatif berdasarkan data dan cakupan faraidh klasik yang diimplementasikan MIRAIDH; bukan penetapan hukum waris ataupun kalkulator seluruh ketentuan KHI. Verifikasi dengan ahli faraidh atau pihak berwenang sebelum pembagian nyata.";
+
+// Kontrak katalog untuk UI/UX: tidak memasukkan dua kode kompatibilitas lama.
+function getDaftarRelasi() {
+  return KEYS.filter(key => !LEGACY_KEYS.includes(key)).map(key => ({
+    jenis_relasi: key,
+    label: LABEL[key],
+    didukung: !HISTORICAL.includes(key),
+    maksimal: MAX_ONE.includes(key) ? 1 : key === "istri" ? 4 : null,
+    khusus_pewaris: key === "suami" ? "perempuan" : key === "istri" ? "laki-laki" : null,
+    keterangan: HISTORICAL.includes(key)
+      ? "Kategori historis wala'; tidak didukung dalam simulasi kontemporer."
+      : "Kombinasi dengan ahli waris lain tetap dapat memiliki batasan kasus."
+  }));
+}
 
 const JENIS_KEWAJIBAN = Object.freeze({
   "jenazah": "jenazah",
@@ -760,6 +107,7 @@ const JENIS_KEWAJIBAN = Object.freeze({
   "biaya pengurusan jenazah": "jenazah",
   "pengurusan jenazah": "jenazah",
   "biaya pemakaman": "jenazah",
+  "biaya pemakaman & jenazah": "jenazah",
   "biaya perawatan jenazah": "jenazah",
   "biaya penguburan": "jenazah",
   "tajhiz": "jenazah",
@@ -769,7 +117,9 @@ const JENIS_KEWAJIBAN = Object.freeze({
   "pelunasan hutang": "utang",
   "utang pewaris": "utang",
   "hutang pewaris": "utang",
-  "wasiat": "wasiat"
+  "utang yang belum terlunasi": "utang",
+  "wasiat": "wasiat",
+  "wasiat sah pewaris": "wasiat"
 });
 
 const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
@@ -869,7 +219,27 @@ function normalizeInput(input) {
   if (aw.suami > 0 && aw.istri > 0) {
     return invalid("Pewaris tidak dapat memiliki suami dan istri sekaligus.");
   }
-  for (const key of ["suami", "ayah", "ibu", "kakek", "nenek_dari_ayah", "nenek_dari_ibu"]) {
+  // Input gender bersifat opsional agar pemanggil lama tetap kompatibel.
+  if (input.pewaris != null && !record(input.pewaris)) {
+    return invalid("Informasi pewaris harus berupa objek.");
+  }
+  if (input.pewaris != null && own(input.pewaris, "jenis_kelamin")) {
+    const gender = keyText(input.pewaris.jenis_kelamin);
+    if (!["laki laki", "perempuan"].includes(gender)) {
+      return invalid('Jenis kelamin pewaris harus "laki-laki" atau "perempuan".');
+    }
+    if (gender === "laki laki" && aw.suami > 0) {
+      return invalid("Suami tidak dapat dipilih jika pewaris laki-laki.");
+    }
+    if (gender === "perempuan" && aw.istri > 0) {
+      return invalid("Istri tidak dapat dipilih jika pewaris perempuan.");
+    }
+  }
+  if (aw.saudara_seibu > 0 &&
+      (aw.saudara_seibu_laki > 0 || aw.saudara_seibu_perempuan > 0)) {
+    return invalid('Gunakan saudara_seibu lama atau dua jenis seibu terperinci, jangan keduanya.');
+  }
+  for (const key of MAX_ONE) {
     if (aw[key] > 1) return invalid(LABEL[key] + " maksimal satu orang dalam cakupan ini.");
   }
   if (aw.istri > 4) return invalid("Jumlah istri maksimal empat orang.");
@@ -883,13 +253,16 @@ function normalizeInput(input) {
   return {
     isValid: true, pesan: "Valid",
     aw, hartaBersih,
+    jumlahAhliWaris: Number(totalOrang),
     ringkasan: {
       total_harta: Number(totalHarta),
       total_kewajiban: Number(totalKewajiban),
       harta_bersih: Number(hartaBersih),
       biaya_jenazah: Number(biayaJenazah),
       utang: Number(utang),
-      wasiat: Number(wasiat)
+      wasiat: Number(wasiat),
+      harta_setelah_jenazah_dan_utang: Number(setelahUtang),
+      batas_wasiat: Number(setelahUtang > 0n ? setelahUtang / 3n : 0n)
     }
   };
 }
@@ -926,6 +299,33 @@ const cmp = (a, b) => {
 };
 const fractionText = f => f.n.toString() + "/" + f.d.toString();
 const sumFractions = rows => rows.reduce((s, row) => add(s, row.share), ZERO);
+const percent = f => Number(f.n) / Number(f.d) * 100;
+
+// Referensi dasar untuk tampilan Kaidah & Dalil, tanpa mengklaim suatu
+// ayat sebagai dalil langsung untuk seluruh kasus turunan.
+function referensiAturan(row, kasus) {
+  const refs = [];
+  const book = page => "Panduan Praktis Pembagian Waris, Kemenag RI (2013), hlm. " + page;
+  if (row.status === "MAHJUB") return [book("51–53")];
+  if (row.status === "TIDAK_ADA_SISA") return [book("46–48")];
+  if (row.jenis === "MUSYTARAKAH") return [book("60, 124")];
+  if (SPOUSE.includes(row.key) || MATERNAL_SIBLINGS.includes(row.key)) {
+    refs.push("QS. An-Nisa [4]: 12");
+  } else if (["ayah", "ibu", "anak_laki", "anak_perempuan"].includes(row.key)) {
+    refs.push("QS. An-Nisa [4]: 11");
+  } else if (FULL_AND_SIDE.includes(row.key) && row.jenis !== "ASHABAH_MAAL_GHAIR") {
+    refs.push("QS. An-Nisa [4]: 176");
+  }
+  if (row.jenis.startsWith("ASHABAH") || row.jenis === "FURUDH_DAN_ASHABAH") {
+    refs.push(book("46–51"));
+  } else if (refs.length === 0) {
+    refs.push(book("39–45"));
+  }
+  if (kasus === "AUL" || row.jenis === "FURUDH_DAN_RADD") refs.push(book("58–59"));
+  if (kasus === "UMARIYATAIN") refs.push(book("61"));
+  if (kasus === "MUSYTARAKAH") refs.push(book("60, 124"));
+  return [...new Set(refs)];
+}
 
 // ====================== PEMBULATAN APPORTIONMENT ======================
 // Masing-masing orang memperoleh floor(quota ideal) atau ceil(quota ideal).
@@ -987,6 +387,7 @@ function emptyResult(status, pesan, ringkasan = null, kasus = null, sisa = 0) {
   return {
     status, kasus, pesan, ringkasan_harta: ringkasan,
     hasil_pembagian: [], sisa_tidak_terbagi: sisa,
+    ringkasan_pembagian: null,
     disclaimer: DISCLAIMER
   };
 }
@@ -1017,13 +418,16 @@ function hitungWarisan(input, options = {}) {
   const raw = v.aw;
   const aw = { ...raw };
   const allRows = new Map();
-  const makeRow = (key, share, bagian, keterangan, status = "PENERIMA") => ({
-    key, count: raw[key], share, bagian, keterangan, status
+  if (HISTORICAL.some(key => raw[key] > 0)) {
+    return unsupported("Mu'tiq dan Mu'tiqah merupakan kategori historis wala' yang tidak dihitung dalam simulasi MIRAIDH.");
+  }
+  const makeRow = (key, share, bagian, keterangan, status = "PENERIMA", jenis = "FURUDH") => ({
+    key, count: raw[key], share, bagian, keterangan, status, jenis
   });
   const block = (key, reason) => {
     if (aw[key] > 0) {
       allRows.set(key, makeRow(key, ZERO, "Mahjub (Terhalang)",
-        reason, "MAHJUB"));
+        reason, "MAHJUB", "MAHJUB"));
       aw[key] = 0;
     }
   };
@@ -1034,7 +438,7 @@ function hitungWarisan(input, options = {}) {
   const totalSaudaraAwal = SISTERS_BROTHERS.reduce((n, key) => n + raw[key], 0);
   if (aw.ayah > 0) {
     block("kakek", "Terhalang oleh ayah.");
-    blockMany(SISTERS_BROTHERS, "Terhalang oleh ayah.");
+    blockMany([...SISTERS_BROTHERS, ...COLLATERALS], "Terhalang oleh ayah.");
     block("nenek_dari_ayah", "Terhalang oleh ayah.");
   }
   if (aw.ibu > 0) blockMany(GRANDMOTHERS, "Terhalang oleh ibu.");
@@ -1055,11 +459,14 @@ function hitungWarisan(input, options = {}) {
   const hasFemaleDescendant = aw.anak_perempuan > 0 || aw.cucu_perempuan > 0;
   const hasDescendant = hasMaleDescendant || hasFemaleDescendant;
   if (hasMaleDescendant) {
-    blockMany(SISTERS_BROTHERS, "Terhalang oleh keturunan laki-laki.");
+    blockMany([...SISTERS_BROTHERS, ...COLLATERALS], "Terhalang oleh keturunan laki-laki.");
   }
   if (hasDescendant || aw.kakek > 0) {
-    block("saudara_seibu", hasDescendant
+    blockMany(MATERNAL_SIBLINGS, hasDescendant
       ? "Terhalang oleh keturunan pewaris." : "Terhalang oleh kakek dari ayah.");
+  }
+  if (aw.kakek > 0) {
+    blockMany(COLLATERALS, "Terhalang oleh kakek dari ayah.");
   }
 
   // Kakek dengan saudara kandung/seayah: aturan berbeda antar pendapat.
@@ -1076,10 +483,27 @@ function hitungWarisan(input, options = {}) {
     block("saudara_seayah_perempuan", "Terhalang oleh dua atau lebih saudara kandung perempuan tanpa saudara seayah laki-laki.");
   }
 
+  // Saudara perempuan yang menjadi ashabah bersama keturunan perempuan
+  // mengikuti prioritas nasab; saudari yang hanya memperoleh bagian tetap
+  // tidak menghalangi keponakan/paman yang berhak mengambil sisa.
+  const strongerSibling = aw.saudara_kandung_laki > 0 ? "saudara_kandung_laki"
+    : aw.saudara_kandung_perempuan > 0 && hasFemaleDescendant
+      ? "saudara_kandung_perempuan"
+      : aw.saudara_seayah_laki > 0 ? "saudara_seayah_laki"
+      : aw.saudara_seayah_perempuan > 0 && hasFemaleDescendant
+        ? "saudara_seayah_perempuan" : null;
+  if (strongerSibling) {
+    blockMany(COLLATERALS, "Terhalang oleh " + LABEL[strongerSibling] + " yang menjadi ashabah.");
+  } else {
+    const prior = COLLATERALS.findIndex(key => aw[key] > 0);
+    if (prior >= 0) blockMany(COLLATERALS.slice(prior + 1),
+      "Terhalang oleh " + LABEL[COLLATERALS[prior]] + " dengan prioritas ashabah lebih tinggi.");
+  }
+
   // ====================== 2. ASHABUL FURUDH ======================
-  const pay = (key, share, bagian, keterangan) => {
+  const pay = (key, share, bagian, keterangan, jenis = "FURUDH") => {
     if (aw[key] <= 0) throw new Error("Invariant gagal: penerima tidak tersedia: " + key);
-    allRows.set(key, makeRow(key, share, bagian, keterangan));
+    allRows.set(key, makeRow(key, share, bagian, keterangan, "PENERIMA", jenis));
   };
   const part = (key, n, d, desc) =>
     pay(key, frac(n, d), n + "/" + d, desc);
@@ -1144,9 +568,16 @@ function hitungWarisan(input, options = {}) {
     }
   }
 
-  if (aw.saudara_seibu > 0) {
-    part("saudara_seibu", 1, aw.saudara_seibu === 1 ? 6 : 3,
-      "Bagian kolektif saudara seibu, dibagi rata tanpa membedakan jenis kelamin.");
+  const maternalCount = MATERNAL_SIBLINGS.reduce((n, key) => n + aw[key], 0);
+  if (maternalCount > 0) {
+    const totalMaternal = frac(1, maternalCount === 1 ? 6 : 3);
+    for (const key of MATERNAL_SIBLINGS) {
+      if (aw[key] > 0) {
+        pay(key, mul(totalMaternal, frac(BigInt(aw[key]), BigInt(maternalCount))),
+          maternalCount === 1 ? "1/6" : aw[key] === maternalCount ? "1/3" : "Bagian dari 1/3 bersama",
+          "Bagian kolektif saudara seibu, dibagi rata tanpa membedakan jenis kelamin.");
+      }
+    }
   }
   if (aw.saudara_kandung_perempuan > 0 &&
       aw.saudara_kandung_laki === 0 && !hasDescendant) {
@@ -1171,14 +602,15 @@ function hitungWarisan(input, options = {}) {
   let ashabah = [];
   let jenisAshabah = "Sisa (Ashabah)";
   const paired = (male, female) => {
-    ashabah = [{ key: male, weight: 2n * BigInt(aw[male]) }];
+    ashabah = [{ key: male, weight: 2n * BigInt(aw[male]), jenis: "ASHABAH_BI_NAFSI" }];
     if (aw[female] > 0) {
-      ashabah.push({ key: female, weight: BigInt(aw[female]) });
+      ashabah.push({ key: female, weight: BigInt(aw[female]), jenis: "ASHABAH_BIL_GHAIR" });
       jenisAshabah = "Sisa (Ashabah 2:1)";
     }
   };
   const single = (key, label = "Sisa (Ashabah)") => {
-    ashabah = [{ key, weight: 1n }];
+    ashabah = [{ key, weight: 1n,
+      jenis: label.includes("ma'al Ghair") ? "ASHABAH_MAAL_GHAIR" : "ASHABAH_BI_NAFSI" }];
     jenisAshabah = label;
   };
 
@@ -1193,6 +625,9 @@ function hitungWarisan(input, options = {}) {
     paired("saudara_seayah_laki", "saudara_seayah_perempuan");
   } else if (aw.saudara_seayah_perempuan > 0 && hasFemaleDescendant) {
     single("saudara_seayah_perempuan", "Sisa (Ashabah ma'al Ghair)");
+  } else {
+    const collateral = COLLATERALS.find(key => aw[key] > 0);
+    if (collateral) single(collateral);
   }
 
   const activeRows = () => [...allRows.values()].filter(row => row.status !== "MAHJUB");
@@ -1205,20 +640,21 @@ function hitungWarisan(input, options = {}) {
   // ====================== 4. KASUS AL-MUSYTARAKAH ======================
   // Cakupan buku Kemenag hlm. 60: suami, ibu, ≥2 saudara seibu,
   // saudara kandung laki-laki (dapat bersama saudara kandung perempuan).
-  const musytarakahPattern = aw.suami > 0 && aw.saudara_seibu >= 2 &&
+  const musytarakahPattern = aw.suami > 0 && maternalCount >= 2 &&
     aw.saudara_kandung_laki > 0 && !hasDescendant && !parentKey;
   if (musytarakahPattern && aw.ibu === 0 && grandmaCount > 0) {
     return unsupported("Pola Musytarakah dengan nenek membutuhkan keputusan acuan fikih tambahan.");
   }
 
   if (musytarakahPattern && aw.ibu > 0) {
-    const keys = ["saudara_seibu", "saudara_kandung_laki", "saudara_kandung_perempuan"];
+    const keys = [...MATERNAL_SIBLINGS, "saudara_kandung_laki", "saudara_kandung_perempuan"];
     const count = keys.reduce((sum, key) => sum + BigInt(aw[key]), 0n);
     for (const key of keys) {
       if (aw[key] > 0) {
         pay(key, frac(BigInt(aw[key]), 3n * count),
           "Bagian dari 1/3 (Musytarakah)",
-          "Bagian 1/3 diterima bersama dan dibagi rata per orang pada kasus Musytarakah sesuai acuan Kemenag.");
+          "Bagian 1/3 diterima bersama dan dibagi rata per orang pada kasus Musytarakah sesuai acuan Kemenag.",
+          "MUSYTARAKAH");
       }
     }
     kasus = "MUSYTARAKAH";
@@ -1243,6 +679,7 @@ function hitungWarisan(input, options = {}) {
         if (old) {
           old.share = add(old.share, share);
           old.bagian += " + Sisa (Ashabah)";
+          old.jenis = "FURUDH_DAN_ASHABAH";
           old.keterangan += " Menerima sisa harta sebagai ashabah.";
         } else {
           const ket = jenisAshabah.includes("2:1")
@@ -1250,7 +687,7 @@ function hitungWarisan(input, options = {}) {
             : jenisAshabah.includes("ma'al Ghair")
               ? "Menjadi penerima sisa bersama keturunan perempuan."
               : "Menerima seluruh sisa sebagai ashabah.";
-          pay(item.key, share, jenisAshabah, ket);
+          pay(item.key, share, jenisAshabah, ket, item.jenis);
         }
       }
     } else if (ashabah.length === 0 && sisa.n > 0n) {
@@ -1261,6 +698,7 @@ function hitungWarisan(input, options = {}) {
         for (const row of eligible) {
           row.share = add(row.share, mul(sisa, div(row.share, totalRadd)));
           row.bagian += " + Radd";
+          row.jenis = "FURUDH_DAN_RADD";
           row.keterangan += " Sisa dikembalikan secara proporsional.";
         }
         kasus = "RADD";
@@ -1271,6 +709,7 @@ function hitungWarisan(input, options = {}) {
         if (kebijakanSisa === "radd_ke_pasangan") {
           spouse.share = add(spouse.share, sisa);
           spouse.bagian += " + Radd";
+          spouse.jenis = "FURUDH_DAN_RADD";
           spouse.keterangan += " Sisa diberikan kepada pasangan sesuai kebijakan backend yang ditetapkan.";
           kasus = "RADD_PASANGAN";
           pesan = "Sisa diberikan kepada pasangan berdasarkan kebijakan yang telah dikonfigurasi.";
@@ -1296,7 +735,7 @@ function hitungWarisan(input, options = {}) {
       allRows.set(item.key, makeRow(item.key, ZERO,
         "Ashabah (Tidak ada sisa)",
         "Tidak menerima nominal karena bagian pokok menghabiskan harta.",
-        "TIDAK_ADA_SISA"));
+        "TIDAK_ADA_SISA", item.jenis));
     }
   }
 
@@ -1329,7 +768,12 @@ function hitungWarisan(input, options = {}) {
       jenis_ahli_waris: LABEL[p.row.key],
       jumlah_orang: p.row.count,
       bagian: p.row.bagian,
-      bagian_akhir: fractionText(p.row.share),
+      bagian_akhir: fractionText(p.row.share), // pecahan kelompok, kontrak lama
+      bagian_per_orang: fractionText(div(p.row.share, frac(p.row.count))),
+      persentase_total: percent(p.row.share),
+      persentase_per_orang: percent(div(p.row.share, frac(p.row.count))),
+      jenis_bagian: p.row.jenis,
+      referensi_aturan: referensiAturan(p.row, kasus),
       status_ahli_waris: p.row.status,
       nominal_total: p.nominal_total,
       nominal_per_orang: p.nominal_per_orang,
@@ -1349,10 +793,25 @@ function hitungWarisan(input, options = {}) {
     status, kasus, pesan, ringkasan_harta: ringkasan,
     hasil_pembagian: hasilPembagian,
     sisa_tidak_terbagi: sisaTidakTerbagi,
+    ringkasan_pembagian: {
+      jumlah_ahli_waris_dipilih: v.jumlahAhliWaris,
+      // Pada kondisi tidak didukung, hasil sebagian bukan daftar final.
+      jumlah_ahli_waris_berhak: status === "SUCCESS"
+        ? hasilPembagian.filter(p => p.status_ahli_waris === "PENERIMA")
+          .reduce((n, p) => n + p.jumlah_orang, 0)
+        : null,
+      jumlah_mahjub: hasilPembagian.filter(p => p.status_ahli_waris === "MAHJUB")
+        .reduce((n, p) => n + p.jumlah_orang, 0),
+      jumlah_tidak_ada_sisa: hasilPembagian.filter(p => p.status_ahli_waris === "TIDAK_ADA_SISA")
+        .reduce((n, p) => n + p.jumlah_orang, 0),
+      total_nominal_terbagi: Number(total),
+      persentase_terbagi: percent(frac(total, estate)),
+      terbagi_penuh: status === "SUCCESS" && unresolved.n === 0n && sisaTidakTerbagi === 0
+    },
     disclaimer: DISCLAIMER
   };
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { hitungWarisan, validasiInput };
+  module.exports = { hitungWarisan, validasiInput, getDaftarRelasi };
 }

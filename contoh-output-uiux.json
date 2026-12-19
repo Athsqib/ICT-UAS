@@ -1,0 +1,142 @@
+{
+  "status": "SUCCESS",
+  "kasus": "NORMAL",
+  "pesan": "Perhitungan selesai sesuai aturan dalam cakupan MIRAIDH.",
+  "ringkasan_harta": {
+    "total_harta": 1760000000,
+    "total_kewajiban": 320000000,
+    "harta_bersih": 1440000000,
+    "biaya_jenazah": 20000000,
+    "utang": 100000000,
+    "wasiat": 200000000,
+    "harta_setelah_jenazah_dan_utang": 1640000000,
+    "batas_wasiat": 546666666
+  },
+  "hasil_pembagian": [
+    {
+      "id_hasil": 1,
+      "jenis_relasi": "istri",
+      "jenis_ahli_waris": "Istri",
+      "jumlah_orang": 1,
+      "bagian": "1/8",
+      "bagian_akhir": "1/8",
+      "bagian_per_orang": "1/8",
+      "persentase_total": 12.5,
+      "persentase_per_orang": 12.5,
+      "jenis_bagian": "FURUDH",
+      "referensi_aturan": [
+        "QS. An-Nisa [4]: 12"
+      ],
+      "status_ahli_waris": "PENERIMA",
+      "nominal_total": 180000000,
+      "nominal_per_orang": 180000000,
+      "nominal_per_orang_min": 180000000,
+      "nominal_per_orang_max": 180000000,
+      "nominal_per_orang_adalah_rata_rata": false,
+      "rincian_nominal_per_orang": [
+        {
+          "jumlah_orang": 1,
+          "nominal": 180000000
+        }
+      ],
+      "keterangan": "Ada keturunan pewaris."
+    },
+    {
+      "id_hasil": 2,
+      "jenis_relasi": "ibu",
+      "jenis_ahli_waris": "Ibu",
+      "jumlah_orang": 1,
+      "bagian": "1/6",
+      "bagian_akhir": "1/6",
+      "bagian_per_orang": "1/6",
+      "persentase_total": 16.666666666666664,
+      "persentase_per_orang": 16.666666666666664,
+      "jenis_bagian": "FURUDH",
+      "referensi_aturan": [
+        "QS. An-Nisa [4]: 11"
+      ],
+      "status_ahli_waris": "PENERIMA",
+      "nominal_total": 240000000,
+      "nominal_per_orang": 240000000,
+      "nominal_per_orang_min": 240000000,
+      "nominal_per_orang_max": 240000000,
+      "nominal_per_orang_adalah_rata_rata": false,
+      "rincian_nominal_per_orang": [
+        {
+          "jumlah_orang": 1,
+          "nominal": 240000000
+        }
+      ],
+      "keterangan": "Ada keturunan atau sedikitnya dua saudara, termasuk yang mahjub."
+    },
+    {
+      "id_hasil": 3,
+      "jenis_relasi": "anak_laki",
+      "jenis_ahli_waris": "Anak Laki-laki",
+      "jumlah_orang": 2,
+      "bagian": "Sisa (Ashabah 2:1)",
+      "bagian_akhir": "17/30",
+      "bagian_per_orang": "17/60",
+      "persentase_total": 56.666666666666664,
+      "persentase_per_orang": 28.333333333333332,
+      "jenis_bagian": "ASHABAH_BI_NAFSI",
+      "referensi_aturan": [
+        "QS. An-Nisa [4]: 11",
+        "Panduan Praktis Pembagian Waris, Kemenag RI (2013), hlm. 46–51"
+      ],
+      "status_ahli_waris": "PENERIMA",
+      "nominal_total": 816000000,
+      "nominal_per_orang": 408000000,
+      "nominal_per_orang_min": 408000000,
+      "nominal_per_orang_max": 408000000,
+      "nominal_per_orang_adalah_rata_rata": false,
+      "rincian_nominal_per_orang": [
+        {
+          "jumlah_orang": 2,
+          "nominal": 408000000
+        }
+      ],
+      "keterangan": "Sisa dibagikan dengan rasio dua banding satu per orang."
+    },
+    {
+      "id_hasil": 4,
+      "jenis_relasi": "anak_perempuan",
+      "jenis_ahli_waris": "Anak Perempuan",
+      "jumlah_orang": 1,
+      "bagian": "Sisa (Ashabah 2:1)",
+      "bagian_akhir": "17/120",
+      "bagian_per_orang": "17/120",
+      "persentase_total": 14.166666666666666,
+      "persentase_per_orang": 14.166666666666666,
+      "jenis_bagian": "ASHABAH_BIL_GHAIR",
+      "referensi_aturan": [
+        "QS. An-Nisa [4]: 11",
+        "Panduan Praktis Pembagian Waris, Kemenag RI (2013), hlm. 46–51"
+      ],
+      "status_ahli_waris": "PENERIMA",
+      "nominal_total": 204000000,
+      "nominal_per_orang": 204000000,
+      "nominal_per_orang_min": 204000000,
+      "nominal_per_orang_max": 204000000,
+      "nominal_per_orang_adalah_rata_rata": false,
+      "rincian_nominal_per_orang": [
+        {
+          "jumlah_orang": 1,
+          "nominal": 204000000
+        }
+      ],
+      "keterangan": "Sisa dibagikan dengan rasio dua banding satu per orang."
+    }
+  ],
+  "sisa_tidak_terbagi": 0,
+  "ringkasan_pembagian": {
+    "jumlah_ahli_waris_dipilih": 5,
+    "jumlah_ahli_waris_berhak": 5,
+    "jumlah_mahjub": 0,
+    "jumlah_tidak_ada_sisa": 0,
+    "total_nominal_terbagi": 1440000000,
+    "persentase_terbagi": 100,
+    "terbagi_penuh": true
+  },
+  "disclaimer": "Simulasi edukatif berdasarkan data dan cakupan faraidh klasik yang diimplementasikan MIRAIDH; bukan penetapan hukum waris ataupun kalkulator seluruh ketentuan KHI. Verifikasi dengan ahli faraidh atau pihak berwenang sebelum pembagian nyata."
+}

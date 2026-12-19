@@ -1,0 +1,51 @@
+{
+  "pewaris": {
+    "jenis_kelamin": "laki-laki"
+  },
+  "harta": [
+    {
+      "nama_harta": "Properti dan Tanah",
+      "nominal": 1300000000
+    },
+    {
+      "nama_harta": "Tabungan",
+      "nominal": 310000000
+    },
+    {
+      "nama_harta": "Aset Lainnya",
+      "nominal": 150000000
+    }
+  ],
+  "kewajiban": [
+    {
+      "jenis_kewajiban": "biaya jenazah",
+      "nominal": 20000000
+    },
+    {
+      "jenis_kewajiban": "utang",
+      "nominal": 100000000
+    },
+    {
+      "jenis_kewajiban": "wasiat",
+      "nominal": 200000000
+    }
+  ],
+  "ahli_waris": [
+    {
+      "jenis_relasi": "istri",
+      "jumlah": 1
+    },
+    {
+      "jenis_relasi": "ibu",
+      "jumlah": 1
+    },
+    {
+      "jenis_relasi": "anak_laki",
+      "jumlah": 2
+    },
+    {
+      "jenis_relasi": "anak_perempuan",
+      "jumlah": 1
+    }
+  ]
+}
