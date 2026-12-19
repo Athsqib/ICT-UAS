@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Unit Test Engine Faraidh - MIRAIDH</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 24px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    h2 { color: #38bdf8; margin-top: 0; }
+    pre { background: #020617; padding: 12px; border-radius: 6px; overflow-x: auto; color: #a7f3d0; }
+    .badge-ok { background: #059669; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+    .badge-warn { background: #d97706; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+    .badge-err { background: #dc2626; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Hasil Unit Test Mesin Perhitungan MIRAIDH (SKPL Bab 3.7)</h1>
+  <div id="output"></div>
+
+  <!-- Mengarah langsung ke faraidhEngine.js di folder yang sama -->
+  <script src="faraidhEngine.js"></script>
+  <script>
+    const skenarioUji = [
+      {
+        kode: "TC-CAL-03: Suami + Anak Laki-laki + Anak Perempuan (Harta Bersih 120 Juta)",
+        data: {
+          harta: [{ id_harta: 1, nama_harta: "Tabungan", nominal: 130000000 }],
+          kewajiban: [{ id_kewajiban: 1, jenis_kewajiban: "Hutang", nominal: 10000000 }],
+          ahli_waris: [
+            { jenis_relasi: "suami", jumlah: 1 },
+            { jenis_relasi: "anak_laki", jumlah: 1 },
+            { jenis_relasi: "anak_perempuan", jumlah: 1 }
+          ]
+        }
+      },
+      {
+        kode: "TC-CAL-05: Ayah + Ibu + 1 Anak Laki-laki (Harta Bersih 60 Juta)",
+        data: {
+          harta: [{ id_harta: 1, nama_harta: "Deposito", nominal: 60000000 }],
+          kewajiban: [],
+          ahli_waris: [
+            { jenis_relasi: "ayah", jumlah: 1 },
+            { jenis_relasi: "ibu", jumlah: 1 },
+            { jenis_relasi: "anak_laki", jumlah: 1 }
+          ]
+        }
+      },
+      {
+        kode: "Kasus Umariyatain: Suami + Ayah + Ibu (Tanpa Anak - Harta 60 Juta)",
+        data: {
+          harta: [{ id_harta: 1, nama_harta: "Rumah", nominal: 60000000 }],
+          kewajiban: [],
+          ahli_waris: [
+            { jenis_relasi: "suami", jumlah: 1 },
+            { jenis_relasi: "ayah", jumlah: 1 },
+            { jenis_relasi: "ibu", jumlah: 1 }
+          ]
+        }
+      },
+      {
+        kode: "TC-CAL-04 & TC-VAL-05: Istri + 1 Anak Perempuan Saja (Kasus Radd -> Luar Cakupan MVP)",
+        data: {
+          harta: [{ id_harta: 1, nama_harta: "Tabungan", nominal: 80000000 }],
+          kewajiban: [],
+          ahli_waris: [
+            { jenis_relasi: "istri", jumlah: 1 },
+            { jenis_relasi: "anak_perempuan", jumlah: 1 }
+          ]
+        }
+      },
+      {
+        kode: "Kasus 'Aul: Suami + Ayah + Ibu + 2 Anak Perempuan (Luar Cakupan MVP)",
+        data: {
+          harta: [{ id_harta: 1, nama_harta: "Tanah", nominal: 150000000 }],
+          kewajiban: [],
+          ahli_waris: [
+            { jenis_relasi: "suami", jumlah: 1 },
+            { jenis_relasi: "ayah", jumlah: 1 },
+            { jenis_relasi: "ibu", jumlah: 1 },
+            { jenis_relasi: "anak_perempuan", jumlah: 2 }
+          ]
+        }
+      },
+      {
+        kode: "TC-CAL-06: Validasi Error (Suami + Istri Diinput Bersamaan)",
+        data: {
+          harta: [{ id_harta: 1, nama_harta: "Emas", nominal: 50000000 }],
+          kewajiban: [],
+          ahli_waris: [
+            { jenis_relasi: "suami", jumlah: 1 },
+            { jenis_relasi: "istri", jumlah: 1 }
+          ]
+        }
+      }
+    ];
+
+    const container = document.getElementById("output");
+    skenarioUji.forEach(item => {
+      const hasil = hitungWarisan(item.data);
+      const badgeClass = hasil.status === "SUCCESS" ? "badge-ok" : (hasil.status === "OUT_OF_SCOPE" ? "badge-warn" : "badge-err");
+      container.innerHTML += `
+        <div class="card">
+          <h2>${item.kode} <span class="${badgeClass}">${hasil.status}</span></h2>
+          <pre>${JSON.stringify(hasil, null, 2)}</pre>
+        </div>
+      `;
+    });
+  </script>
+</body>
+</html>
