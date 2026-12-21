@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useSimulation } from '../context/SimulationContext'
 import { ui } from '../components/ui'
+import PopupGalat from '../components/PopupGalat'
 import {
   PageShell, PageHeader, PageMain, StepProgress, PageTitle, FieldRupiah,
 } from '../components/Layout'
@@ -23,6 +24,7 @@ export default function Pengurangan() {
   const [biaya, setBiaya] = useState(Number(dataTersimpan.biaya_pemakaman) || 0)
   const [utang, setUtang] = useState(Number(dataTersimpan.utang) || 0)
   const [wasiat, setWasiat] = useState(Number(dataTersimpan.wasiat) || 0)
+     const [popup, setPopup] = useState('')
 
   // Menghitung harta bersih
   const sisaSetelahKewajiban = Math.max(0, totalHarta - biaya - utang)
@@ -45,7 +47,10 @@ export default function Pengurangan() {
   }, [biaya, utang, wasiat, hartaBersih])
 
   const lanjutKonfirmasi = () => {
-    if (wasiatMelebihi) return
+  if (wasiatMelebihi) {
+      setPopup('Wasiat tidak boleh lebih dari 1/3 harta bersih. Kurangi nilai wasiat terlebih dahulu.')
+      return
+    }
     updateDataPerhitungan({ pengurangan: dataPengurangan })
     window.location.href = '/konfirmasi'
   }
@@ -155,13 +160,14 @@ export default function Pengurangan() {
           <button
             type="button"
             onClick={lanjutKonfirmasi}
-            disabled={wasiatMelebihi}
-            className={ui.tombolUtama}
+            aria-disabled={wasiatMelebihi}
+            className={`${ui.tombolUtama} ${wasiatMelebihi ? 'opacity-60' : ''}`}
           >
             Tinjau &amp; Konfirmasi Data →
           </button>
         </div>
       </PageMain>
+        <PopupGalat pesan={popup} onTutup={() => setPopup('')} />
     </PageShell>
   )
 }

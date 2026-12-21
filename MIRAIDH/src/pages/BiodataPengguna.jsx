@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSimulation } from '../context/SimulationContext'
 import { ui } from '../components/ui'
+import PopupGalat from '../components/PopupGalat'
 import { PageShell, PageHeader, PageMain, StepProgress, PageTitle } from '../components/Layout'
 
 function BiodataPengguna() {
@@ -10,12 +11,14 @@ function BiodataPengguna() {
   const [email, setEmail] = useState(simulationData.biodataPengguna?.email || '')
   const [telepon, setTelepon] = useState(simulationData.biodataPengguna?.telepon || '')
   const [galatNama, setGalatNama] = useState('')
+   const [popup, setPopup] = useState('')
 
   const handleSubmit = (e) => {
     e.preventDefault()
 
     if (!nama.trim()) {
       setGalatNama('Nama lengkap wajib diisi.')
+      setPopup('Nama lengkap wajib diisi sebelum melanjutkan.')
       return
     }
 
@@ -115,6 +118,7 @@ function BiodataPengguna() {
           </div>
         </form>
       </PageMain>
+      <PopupGalat pesan={popup} onTutup={() => setPopup('')} />
     </PageShell>
   )
 }

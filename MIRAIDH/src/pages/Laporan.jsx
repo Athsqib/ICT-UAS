@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSimulation } from '../context/SimulationContext'
 import { ui } from '../components/ui'
+import DialogKonfirmasi from '../components/DialogKonfirmasi'
 import { PageShell, PageHeader, Logo } from '../components/Layout'
 import { hitung, rupiah, persen, gabungDaftar, LABEL_BAGIAN } from '../utils/hasilWaris'
 
@@ -99,12 +100,11 @@ function Laporan() {
   // Saat true, halaman tidak lagi menampilkan laporan/peringatan data kosong
   const [sedangKeluar, setSedangKeluar] = useState(false)
 
-  // Keluar: hapus data simulasi lalu kembali ke landing page
+  const [dialogKeluar, setDialogKeluar] = useState(false)
+
+  // Keluar: hapus data lalu kembali ke landing page
   const keluar = () => {
-    const yakin = window.confirm(
-      'Keluar ke beranda? Data simulasi ini akan dihapus dari perangkat Anda.'
-    )
-    if (!yakin) return
+    setDialogKeluar(false)
     setSedangKeluar(true)
     resetSimulation()
     window.location.href = '/'
@@ -412,12 +412,24 @@ function Laporan() {
         {sukses && (
           <div className={`${ui.navigasiBawah} print:hidden`}>
             <a href="/hasil" className={ui.tombolSekunder}>← Kembali ke Hasil</a>
-            <button type="button" onClick={keluar} className={ui.tombolUtama}>
+            <button type="button" onClick={() => setDialogKeluar(true)} className={ui.tombolUtama}>
               ⌂　Selesai &amp; Kembali ke Beranda
             </button>
           </div>
         )}
       </main>
+
+            <DialogKonfirmasi
+        buka={dialogKeluar}
+        judul="Kembali ke beranda?"
+        teksYa="Ya, Hapus & Kembali"
+        teksBatal="Batal"
+        onYa={keluar}
+        onBatal={() => setDialogKeluar(false)}
+      >
+        Data waris dan hasil perhitungan yang sudah Anda isi akan dihapus dari perangkat ini.
+        Pastikan laporan sudah dicetak atau disimpan sebagai PDF.
+      </DialogKonfirmasi>
 
       <style>{`
         @media print {

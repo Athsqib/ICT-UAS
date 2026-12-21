@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSimulation } from '../context/SimulationContext'
 import { getDaftarRelasi } from '../utils/faraidhEngine'
 import { ui } from '../components/ui'
+import PopupGalat from '../components/PopupGalat'
 import { PageShell, PageHeader, PageMain, StepProgress, PageTitle } from '../components/Layout'
 
 // Aturan per ahli waris (batas jumlah, khusus jenis kelamin pewaris, didukung atau tidak)
@@ -104,6 +105,7 @@ function DataPewarisAhliWaris() {
   const [jenisKelamin, setJenisKelamin] = useState(pewarisTersimpan.jenis_kelamin || 'laki-laki')
   const [galatNama, setGalatNama] = useState('')
   const [galatAhliWaris, setGalatAhliWaris] = useState('')
+   const [popup, setPopup] = useState('')
 
   const [jumlahAhliWaris, setJumlahAhliWaris] = useState(() => {
     const dataAwal = {}
@@ -188,7 +190,8 @@ function DataPewarisAhliWaris() {
     e.preventDefault()
 
     if (!namaPewaris.trim()) {
-      setGalatNama('Nama pewaris wajib diisi.')
+    setGalatNama('Nama pewaris wajib diisi.')
+      setPopup('Nama pewaris wajib diisi sebelum melanjutkan.')
       return
     }
 
@@ -198,6 +201,7 @@ function DataPewarisAhliWaris() {
 
     if (terpilih.length === 0) {
       setGalatAhliWaris('Pilih minimal satu ahli waris yang masih hidup.')
+          setPopup('Pilih minimal satu ahli waris yang masih hidup.')
       return
     }
 
@@ -347,6 +351,7 @@ function DataPewarisAhliWaris() {
           </div>
         </form>
       </PageMain>
+       <PopupGalat pesan={popup} onTutup={() => setPopup('')} />
     </PageShell>
   )
 }

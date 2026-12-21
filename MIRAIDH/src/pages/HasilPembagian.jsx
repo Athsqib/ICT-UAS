@@ -75,17 +75,6 @@ function HasilPembagian() {
               Rincian porsi waris berdasarkan kaidah Ilmu Faraid (QS. An-Nisa [4]: 11–12) dengan total distribusi 100%.
             </p>
           </div>
-
-          {sukses && (
-            <div className="flex flex-col gap-3 sm:flex-row print:hidden">
-              <button type="button" onClick={() => window.print()} className={ui.tombolUtama}>
-                ↓　Unduh Laporan PDF
-              </button>
-              <button type="button" onClick={() => window.print()} className={ui.tombolSekunder}>
-                ▣　Cetak Hasil
-              </button>
-            </div>
-          )}
         </section>
 
         {/* ===== 3 KARTU RINGKASAN ===== */}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSimulation } from '../context/SimulationContext'
 import { ui } from '../components/ui'
+import PopupGalat from '../components/PopupGalat'
 import {
   PageShell, PageHeader, PageMain, StepProgress, PageTitle, FieldRupiah,
 } from '../components/Layout'
@@ -17,6 +18,7 @@ function DataHarta() {
   const [tabungan, setTabungan] = useState(String(hartaTersimpan.tabungan_uang_tunai ?? ''))
   const [asetLainnya, setAsetLainnya] = useState(String(hartaTersimpan.aset_lainnya ?? ''))
   const [galat, setGalat] = useState('')
+  const [popup, setPopup] = useState('')
 
   const totalHarta =
     (Number(propertiTanah) || 0) + (Number(tabungan) || 0) + (Number(asetLainnya) || 0)
@@ -26,6 +28,7 @@ function DataHarta() {
 
     if (totalHarta <= 0) {
       setGalat('Isi minimal satu jenis harta dengan nilai lebih dari 0.')
+         setPopup('Isi minimal satu jenis harta dengan nilai lebih dari 0.')
       return
     }
 
@@ -137,6 +140,7 @@ function DataHarta() {
           </div>
         </form>
       </PageMain>
+      <PopupGalat pesan={popup} onTutup={() => setPopup('')} />
     </PageShell>
   )
 }
