@@ -366,7 +366,7 @@ function LandingPage() {
               <a href="#beranda" className="transition hover:text-[#D8BD78]">Beranda</a>
               <a href="#tentang" className="transition hover:text-[#D8BD78]">Tentang Waris</a>
               <a href="#panduan" className="transition hover:text-[#D8BD78]">Panduan Faraid</a>
-              <a href="#mulai" className="transition hover:text-[#D8BD78]">Mulai Menghitung</a>
+              <a href="http://localhost:5173/biodata" className="transition hover:text-[#D8BD78]">Mulai Menghitung</a>
             </div>
           </div>
 
