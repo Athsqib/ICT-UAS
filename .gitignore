@@ -1,0 +1,44 @@
+# See https://github.com/github/gitignore/blob/main/Node.gitignore
+node_modules/
+
+# See https://github.com/github/gitignore/blob/main/VisualStudio.gitignore
+# Ignore Visual Studio temporary files, build results, and platform-specific filetypes
+*.pdb
+*.user
+*.suo
+*~
+
+# See https://github.com/github/gitignore/blob/main/VisualStudioCode.gitignore
+# Extensions VS Code contributes to git ignore
+.vscode/*
+!vscode/extensions.json
+!.vscode/extensions.json
+
+# Log files
+*.log
+
+# Dependency directories
+/node_modules
+
+# Production builds
+/dist
+/build
+
+# Miscellaneous
+.DS_Store
+.env*
+*.local
+
+# Vite
+.env.vite
+.vite/
+
+# TailwindCSS JIT
+.tailwind/
+
+# vitest coverage
+.coverage/
+
+# Environment specific
+# .env.local is for local overrides only and should not be committed
+.env.example
